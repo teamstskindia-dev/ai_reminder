@@ -79,6 +79,20 @@ export class RemindersRepository {
     });
   }
 
+  /** One page of pending reminders created before `createdBefore`, by id (for the job safety check). */
+  pendingPage(
+    afterId: string | null,
+    createdBefore: Date,
+    take: number,
+  ): Promise<Pick<ReminderRow, 'id' | 'remindAt' | 'type'>[]> {
+    return this.prisma.reminder.findMany({
+      where: { status: 'pending', createdAt: { lt: createdBefore }, ...(afterId ? { id: { gt: afterId } } : {}) },
+      select: { id: true, remindAt: true, type: true },
+      orderBy: { id: 'asc' },
+      take,
+    });
+  }
+
   update(id: string, data: Prisma.ReminderUncheckedUpdateInput): Promise<ReminderWithMeeting> {
     return this.prisma.reminder.update({ where: { id }, data, include: REMINDER_INCLUDE });
   }

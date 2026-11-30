@@ -739,6 +739,7 @@ interface EmailItem {
   receivedAt: ISODate;
   openDetected: number;                 // deadlines, bills, bookings, travel still to confirm
   isVip: boolean;
+  checked: boolean;         // false while the AI has not checked it yet (it was down): category is the rules' guess, updated (and alerted if urgent) on a later sync
 }
 
 interface EmailDetail extends EmailItem {

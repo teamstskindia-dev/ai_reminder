@@ -24,6 +24,7 @@ export function toEmailItem(row: EmailWithAccount, vip: string[]): EmailItem {
     receivedAt: row.receivedAt.toISOString(),
     openDetected: detected.filter((d) => d.status === 'open').length,
     isVip: senderMatches(vip, row.fromEmail),
+    checked: row.triageStatus === 'checked',
   };
 }
 

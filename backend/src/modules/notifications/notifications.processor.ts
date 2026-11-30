@@ -16,6 +16,7 @@ import {
   ReminderJob,
 } from '../../infra/queue/queue.constants';
 import { SessionCleanupService } from '../auth/session-cleanup.service';
+import { ReminderSchedulerService } from '../reminders/reminder-scheduler.service';
 import { BroadcastDispatchService } from './broadcast-dispatch.service';
 import { DeliveryService } from './delivery.service';
 import { DigestService } from './digest.service';
@@ -23,13 +24,17 @@ import { ReminderDispatchService } from './reminder-dispatch.service';
 
 type NotificationsJobData = ReminderJob | ReminderFollowUpJob | NotifyJob | BroadcastJob | HeldPushJob | PushBundleJob;
 
-/** `notifications` queue: delayed reminders (and their one follow-up), template notifications and broadcasts. */
+/**
+ * `notifications` queue: delayed reminders (and their one follow-up), template notifications, broadcasts and
+ * the 15-minute reminder safety check.
+ */
 @Processor(QUEUE.NOTIFICATIONS)
 export class NotificationsProcessor extends BaseProcessor<NotificationsJobData> {
   constructor(
     private readonly reminders: ReminderDispatchService,
     private readonly delivery: DeliveryService,
     private readonly broadcasts: BroadcastDispatchService,
+    private readonly scheduler: ReminderSchedulerService,
   ) {
     super();
   }
@@ -62,6 +67,8 @@ export class NotificationsProcessor extends BaseProcessor<NotificationsJobData> 
         return { outcome: await this.delivery.deliverHeld(job.data as HeldPushJob) };
       case JOB.PUSH_BUNDLE:
         return { outcome: await this.delivery.deliverBundle(job.data as PushBundleJob) };
+      case JOB.REMINDER_RECONCILE:
+        return this.scheduler.reconcile();
       default:
         throw new PermanentJobError(`Unknown notifications job "${job.name}"`);
     }
