@@ -859,7 +859,7 @@ After the first web login, the website redirects to `/analytics/reports?action=w
 | DELETE | `/me/profile` | — | `204` (forgets the personality profile) |
 | GET | `/me/export` | — | `DataExportStatus` |
 | POST | `/me/export` | — | `DataExportStatus` (`preparing`). The worker builds one JSON file with everything the friend remembers (no tokens or secrets), emails `data_export_ready` with the link and adds it in-app. 3 per hour. |
-| GET | `/exports/:token` | Public | The export file (attachment, no envelope). The token is long and random; the link works for 3 days. |
+| GET | `/exports/:token` | Public | The export file (attachment, no envelope). The token is long and random; the link works for 3 days, and a daily worker job (`export-cleanup`, 03:45) then deletes the file from storage. Account deletion removes every export file of the user. |
 
 Deleting the account (`DELETE /me`) also removes a pending export and sends the `account_deleted` email after the data is gone.
 
@@ -1259,7 +1259,7 @@ interface AuditLog {
 | DELETE | `/admin/users/:id` | super_admin | — | `204` |
 | GET | `/admin/meetings` | viewer | `q?`, `status?`, `userId?`, `from?`, `to?`, `page`, `limit` | `AdminMeetingListItem[]` + meta |
 | GET | `/admin/meetings/:id` | viewer | — | `MeetingDetail & { user: {...} }` |
-| GET | `/admin/meetings/:id/transcript` | viewer | — | `TranscriptSegment[]` |
+| POST | `/admin/meetings/:id/transcript` | admin | `{ reason: string }` (10–500 chars) | `TranscriptSegment[]`. Every view is written to the audit log (`meeting.transcript_view`, with the reason) before the transcript is returned; if that write fails, nothing is returned. |
 | POST | `/admin/meetings/:id/reprocess` | admin | — | `{ queued: true }` |
 | DELETE | `/admin/meetings/:id` | admin | — | `204` |
 | GET | `/admin/settings` | viewer | — | `AppSettingRecord[]` |

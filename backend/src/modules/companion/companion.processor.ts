@@ -14,7 +14,8 @@ import { weekStartOf } from './rhythm.util';
 
 type CompanionJobData = RhythmJob | NudgeJob | MeetingPromptJob | DataExportJob | Record<string, never>;
 
-/** `companion` queue: the 5-minute rhythm tick, the per-user daily-rhythm jobs it fans out and data exports. */
+/** `companion` queue: the 5-minute rhythm tick, the per-user daily-rhythm jobs it fans out, data exports and
+ * the daily cleanup of expired export files. */
 @Processor(QUEUE.COMPANION, { concurrency: 4 })
 export class CompanionProcessor extends BaseProcessor<CompanionJobData> {
   constructor(
@@ -55,6 +56,8 @@ export class CompanionProcessor extends BaseProcessor<CompanionJobData> {
       }
       case JOB.DATA_EXPORT:
         return this.privacy.build((job.data as DataExportJob).userId);
+      case JOB.EXPORT_CLEANUP:
+        return this.privacy.purgeExpiredExports();
       default:
         throw new PermanentJobError(`Unknown companion job "${job.name}"`);
     }
