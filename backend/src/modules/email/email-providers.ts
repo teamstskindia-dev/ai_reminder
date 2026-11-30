@@ -16,7 +16,10 @@ export interface RawEmail {
 
 export interface FetchResult {
   emails: RawEmail[];
+  /** Where the next read starts; saved only after these emails are stored. */
   cursor: string | null;
+  /** More new emails are waiting after this batch: read again from `cursor` straight away. */
+  more: boolean;
 }
 
 export interface OutgoingEmail {
@@ -28,7 +31,12 @@ export interface OutgoingEmail {
   replyToThreadId?: string | null;
 }
 
-const MAX_PER_SYNC = 25;
+/** Emails read (and sent to triage) in one batch; a sync reads batch after batch until it has them all. */
+export const MAX_PER_BATCH = 50;
+/** First sync (or a Gmail history id too old to use): at most this many emails from the last day. */
+const MAX_FRESH = 200;
+/** Gmail list / history page size (ids only, cheap). */
+const GMAIL_PAGE = 500;
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const GRAPH = 'https://graph.microsoft.com/v1.0/me';
 
@@ -90,50 +98,100 @@ async function gmailMessage(token: string, id: string): Promise<GmailMessage> {
   });
 }
 
+/**
+ * First sync (or a history id too old to use): inbox emails of the last day, page by page (at most
+ * MAX_FRESH), oldest first. The profile's history id is read *before* listing, so an email arriving
+ * meanwhile is seen again by the next history read (duplicates are dropped by the caller) instead of lost.
+ */
 async function gmailFresh(token: string): Promise<{ ids: string[]; cursor: string | null }> {
-  const [list, profile] = await Promise.all([
-    httpJson<{ messages?: { id: string }[] }>({
+  const profile = await httpJson<{ historyId?: string }>({
+    provider: 'google',
+    operation: 'gmail.profile',
+    token,
+    url: `${GMAIL}/profile`,
+  });
+  const ids: string[] = [];
+  let pageToken: string | undefined;
+  do {
+    const list = await httpJson<{ messages?: { id: string }[]; nextPageToken?: string }>({
       provider: 'google',
       operation: 'gmail.list',
       token,
-      url: `${GMAIL}/messages?maxResults=${MAX_PER_SYNC}&q=${encodeURIComponent('in:inbox newer_than:1d')}`,
-    }),
-    httpJson<{ historyId?: string }>({
+      url:
+        `${GMAIL}/messages?maxResults=${Math.min(GMAIL_PAGE, MAX_FRESH)}&q=${encodeURIComponent('in:inbox newer_than:1d')}` +
+        (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''),
+    });
+    ids.push(...(list.messages ?? []).map((m) => m.id));
+    pageToken = list.nextPageToken;
+  } while (pageToken && ids.length < MAX_FRESH);
+  // Gmail lists newest first.
+  return { ids: ids.slice(0, MAX_FRESH).reverse(), cursor: profile.historyId ?? null };
+}
+
+interface GmailHistoryPage {
+  history?: { id: string; messagesAdded?: { message: { id: string; labelIds?: string[] } }[] }[];
+  historyId?: string;
+  nextPageToken?: string;
+}
+
+/**
+ * New inbox message ids since `cursor`, read page by page. When there are more than one batch, the batch
+ * ends on a history record boundary and the cursor is that record's id, so the next read continues right
+ * after it and nothing in between is skipped.
+ */
+export async function gmailHistory(
+  token: string,
+  cursor: string,
+): Promise<{ ids: string[]; cursor: string; more: boolean }> {
+  const records: { id: string; ids: string[] }[] = [];
+  let latest = cursor;
+  let found = 0;
+  let pageToken: string | undefined;
+  do {
+    const res = await httpJson<GmailHistoryPage>({
       provider: 'google',
-      operation: 'gmail.profile',
+      operation: 'gmail.history',
       token,
-      url: `${GMAIL}/profile`,
-    }),
-  ]);
-  return { ids: (list.messages ?? []).map((m) => m.id), cursor: profile.historyId ?? null };
+      url:
+        `${GMAIL}/history?startHistoryId=${encodeURIComponent(cursor)}&historyTypes=messageAdded&labelId=INBOX` +
+        `&maxResults=${GMAIL_PAGE}` +
+        (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''),
+    });
+    for (const h of res.history ?? []) {
+      const ids = (h.messagesAdded ?? [])
+        .filter((m) => (m.message.labelIds ?? ['INBOX']).includes('INBOX'))
+        .map((m) => m.message.id);
+      if (ids.length) {
+        records.push({ id: h.id, ids });
+        found += ids.length;
+      }
+    }
+    latest = res.historyId ?? latest;
+    pageToken = res.nextPageToken;
+    // Enough for this batch, and we know more follow: stop reading pages.
+  } while (pageToken && found <= MAX_PER_BATCH);
+
+  const ids = new Set<string>();
+  let taken = 0;
+  for (const r of records) {
+    if (ids.size >= MAX_PER_BATCH) break;
+    r.ids.forEach((id) => ids.add(id));
+    taken++;
+  }
+  const all = taken === records.length && !pageToken;
+  return { ids: [...ids], cursor: all ? latest : records[taken - 1].id, more: !all };
 }
 
 /** New inbox emails since the last historyId (first run: the last day). */
 export async function gmailFetchNew(token: string, cursor: string | null): Promise<FetchResult> {
   let ids: string[] = [];
   let next: string | null = cursor;
+  let more = false;
   if (!cursor) {
     ({ ids, cursor: next } = await gmailFresh(token));
   } else {
     try {
-      const res = await httpJson<{
-        history?: { messagesAdded?: { message: { id: string; labelIds?: string[] } }[] }[];
-        historyId?: string;
-      }>({
-        provider: 'google',
-        operation: 'gmail.history',
-        token,
-        url: `${GMAIL}/history?startHistoryId=${encodeURIComponent(cursor)}&historyTypes=messageAdded&labelId=INBOX&maxResults=100`,
-      });
-      ids = [
-        ...new Set(
-          (res.history ?? [])
-            .flatMap((h) => h.messagesAdded ?? [])
-            .filter((m) => (m.message.labelIds ?? ['INBOX']).includes('INBOX'))
-            .map((m) => m.message.id),
-        ),
-      ];
-      next = res.historyId ?? cursor;
+      ({ ids, cursor: next, more } = await gmailHistory(token, cursor));
     } catch (err) {
       // The history id is too old (404): start over from the last day.
       if (err instanceof ProviderHttpError && err.status === 404) ({ ids, cursor: next } = await gmailFresh(token));
@@ -141,17 +199,23 @@ export async function gmailFetchNew(token: string, cursor: string | null): Promi
     }
   }
   const emails: RawEmail[] = [];
-  for (const id of ids.slice(-MAX_PER_SYNC)) {
-    try {
-      const msg = await gmailMessage(token, id);
-      if ((msg.labelIds ?? []).includes('SENT') && !(msg.labelIds ?? []).includes('INBOX')) continue;
-      emails.push(gmailToRaw(msg));
-    } catch (err) {
-      if (err instanceof ProviderHttpError && err.status === 404) continue; // deleted meanwhile
-      throw err;
-    }
+  for (const id of ids) {
+    const msg = await gmailFetchOne(token, id);
+    if (msg) emails.push(msg);
   }
-  return { emails, cursor: next };
+  return { emails, cursor: next, more };
+}
+
+/** One inbox email, or null when it was deleted meanwhile or is only in Sent. */
+async function gmailFetchOne(token: string, id: string): Promise<RawEmail | null> {
+  try {
+    const msg = await gmailMessage(token, id);
+    if ((msg.labelIds ?? []).includes('SENT') && !(msg.labelIds ?? []).includes('INBOX')) return null;
+    return gmailToRaw(msg);
+  } catch (err) {
+    if (err instanceof ProviderHttpError && err.status === 404) return null; // deleted meanwhile
+    throw err;
+  }
 }
 
 function encodeHeader(value: string): string {
@@ -223,22 +287,39 @@ function graphToRaw(m: GraphMessage): RawEmail {
   };
 }
 
-/** New inbox emails received after the cursor (an ISO time; first run: the last day). */
+const GRAPH_SELECT = 'id,conversationId,subject,receivedDateTime,from,body,inferenceClassification';
+/** Pages followed in one batch when every email on them has the cursor's own timestamp (no progress). */
+const GRAPH_MAX_SAME_TIME_PAGES = 5;
+
+/**
+ * New inbox emails received at or after the cursor (an ISO time; first run: the last day), oldest first.
+ * "At or after" (not "after") because receivedDateTime has whole seconds: an email that arrived in the same
+ * second as the last one read would otherwise be skipped. The caller drops the ones already stored.
+ */
 export async function outlookFetchNew(token: string, cursor: string | null): Promise<FetchResult> {
   const since = cursor ?? new Date(Date.now() - 24 * 3600_000).toISOString();
-  const select = 'id,conversationId,subject,receivedDateTime,from,body,inferenceClassification';
-  const res = await httpJson<{ value?: GraphMessage[] }>({
-    provider: 'microsoft',
-    operation: 'graph.inbox',
-    token,
-    headers: { prefer: 'outlook.body-content-type="text"' },
-    url:
-      `${GRAPH}/mailFolders/inbox/messages?$select=${select}&$top=${MAX_PER_SYNC}` +
-      `&$orderby=receivedDateTime asc&$filter=${encodeURIComponent(`receivedDateTime gt ${since}`)}`,
-  });
-  const emails = (res.value ?? []).map(graphToRaw);
-  const last = res.value?.[res.value.length - 1]?.receivedDateTime ?? null;
-  return { emails, cursor: last ?? cursor ?? since };
+  const sinceMs = Date.parse(since);
+  let url: string | undefined =
+    `${GRAPH}/mailFolders/inbox/messages?$select=${GRAPH_SELECT}&$top=${MAX_PER_BATCH}` +
+    `&$orderby=receivedDateTime asc&$filter=${encodeURIComponent(`receivedDateTime ge ${since}`)}`;
+  const messages: GraphMessage[] = [];
+  let nextLink: string | undefined;
+  for (let page = 0; url && page < GRAPH_MAX_SAME_TIME_PAGES; page++) {
+    const res: { value?: GraphMessage[]; '@odata.nextLink'?: string } = await httpJson({
+      provider: 'microsoft',
+      operation: 'graph.inbox',
+      token,
+      headers: { prefer: 'outlook.body-content-type="text"' },
+      url,
+    });
+    messages.push(...(res.value ?? []));
+    nextLink = res['@odata.nextLink'];
+    // Normally one page is the batch; only a page made entirely of same-second emails needs the next one.
+    const progressed = (res.value ?? []).some((m) => m.receivedDateTime && Date.parse(m.receivedDateTime) > sinceMs);
+    url = progressed ? undefined : nextLink;
+  }
+  const last = messages[messages.length - 1]?.receivedDateTime ?? null;
+  return { emails: messages.map(graphToRaw), cursor: last ?? cursor ?? since, more: !!nextLink };
 }
 
 export async function outlookSend(token: string, e: OutgoingEmail): Promise<void> {
@@ -280,6 +361,24 @@ export async function fetchEmailText(provider: EmailProvider, token: string, id:
     url: `${GRAPH}/messages/${encodeURIComponent(id)}?$select=id,subject,from,body,receivedDateTime`,
   });
   return graphToRaw(m).text;
+}
+
+/** One email again (to re-check it with the AI), or null when it is gone from the mailbox. */
+export async function fetchEmail(provider: EmailProvider, token: string, id: string): Promise<RawEmail | null> {
+  if (provider === 'gmail') return gmailFetchOne(token, id);
+  try {
+    const m = await httpJson<GraphMessage>({
+      provider: 'microsoft',
+      operation: 'graph.message',
+      token,
+      headers: { prefer: 'outlook.body-content-type="text"' },
+      url: `${GRAPH}/messages/${encodeURIComponent(id)}?$select=${GRAPH_SELECT}`,
+    });
+    return graphToRaw(m);
+  } catch (err) {
+    if (err instanceof ProviderHttpError && err.status === 404) return null;
+    throw err;
+  }
 }
 
 export function fetchNew(provider: EmailProvider, token: string, cursor: string | null): Promise<FetchResult> {

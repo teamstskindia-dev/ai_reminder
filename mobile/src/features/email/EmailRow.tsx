@@ -65,6 +65,7 @@ export const EmailRow = memo(function EmailRow({ email, onPress }: { email: Emai
               icon={email.category === 'phishing' ? ShieldAlert : undefined}
             />
           ) : null}
+          {email.checked === false ? <Chip label="Not checked yet" tone="neutral" /> : null}
           {email.openDetected ? <Chip label={`${email.openDetected} to confirm`} icon={CalendarClock} tone="brand" /> : null}
           {email.why && email.category !== 'phishing' && email.category !== 'sensitive' ? (
             <Text variant="caption" tone="secondary" numberOfLines={1} style={styles.flex}>

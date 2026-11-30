@@ -578,6 +578,9 @@ model EmailMessage {
   receivedAt        DateTime  @map("received_at") @db.Timestamptz(6)
   alertedAt         DateTime? @map("alerted_at") @db.Timestamptz(6)
   reminderId        String?   @map("reminder_id") @db.Uuid
+  /// checked | unchecked (the AI could not check it yet; retried) | unchecked_quiet (same, never alerts) | gave_up
+  triageStatus      String    @default("checked") @map("triage_status")
+  triageAttempts    Int       @default(0) @map("triage_attempts")
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
 
