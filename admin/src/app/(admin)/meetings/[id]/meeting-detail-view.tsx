@@ -312,7 +312,7 @@ function MeetingDetailContent({ meeting }: { meeting: AdminMeetingDetail }) {
           <ActionItemsPanel meeting={meeting} />
         </TabsContent>
         <TabsContent value="transcript">
-          <TranscriptPanel meetingId={meeting.id} enabled={tab === 'transcript'} />
+          <TranscriptPanel meetingId={meeting.id} />
         </TabsContent>
       </Tabs>
     </>

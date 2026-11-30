@@ -37,6 +37,12 @@ export class RepeatableJobsService implements OnApplicationBootstrap {
         { pattern: '*/5 * * * *' },
         { name: JOB.RHYTHM_TICK, data: {} },
       );
+      // Data exports (§10): the file is deleted once its 3-day link has expired.
+      await this.companionQueue.upsertJobScheduler(
+        'export-cleanup-daily',
+        { pattern: '45 3 * * *' },
+        { name: JOB.EXPORT_CLEANUP, data: {} },
+      );
       // Connected apps: new emails every few minutes, task status in the tools every 15 minutes.
       await this.integrationsQueue.upsertJobScheduler(
         'email-poll',

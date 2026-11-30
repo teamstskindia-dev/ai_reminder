@@ -9,16 +9,25 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiDataResponse, ApiErrors, ApiPaginatedResponse } from '../../common/swagger/api-docs.decorators';
 import { QueuedResult } from '../../common/swagger/common-results.dto';
-import { AdminAuth } from '../auth/auth.decorators';
+import type { AppRequest } from '../../common/http/request.types';
+import { clientContext } from '../../common/http/request.types';
+import type { AdminRow } from '../../infra/prisma/models';
+import { AdminAuth, CurrentAdmin } from '../auth/auth.decorators';
 import { TranscriptSegment } from '../meetings/dto/meetings.responses.dto';
 import { AdminUsersService } from './admin-users.service';
 import { Audited, AuditInterceptor } from './audit';
-import { AdminMeetingsQueryDto, AdminUpdateUserDto, AdminUsersQueryDto } from './dto/admin.dto';
+import {
+  AdminMeetingsQueryDto,
+  AdminTranscriptAccessDto,
+  AdminUpdateUserDto,
+  AdminUsersQueryDto,
+} from './dto/admin.dto';
 import {
   AdminDashboardStats,
   AdminMeetingDetail,
@@ -95,12 +104,29 @@ export class AdminUsersController {
     return this.service.meetingDetail(id);
   }
 
-  @Get('meetings/:id/transcript')
-  @ApiOperation({ summary: 'Get the full transcript of any meeting' })
+  /**
+   * A transcript is a user's private conversation: only admin and above may open one, they must say why,
+   * and every view is written to the audit log before the transcript is returned (no row, no transcript).
+   * POST so the reason travels in the body, not in URLs and access logs.
+   */
+  @Post('meetings/:id/transcript')
+  @HttpCode(200)
+  @AdminAuth('admin')
+  @ApiOperation({
+    summary: 'Read the full transcript of any meeting or recorded conversation',
+    description:
+      'Requires a reason. Every view is recorded in the audit log (`meeting.transcript_view`) with the ' +
+      'reason; if the audit row cannot be written the transcript is not returned.',
+  })
   @ApiDataResponse(TranscriptSegment, { isArray: true })
-  @ApiErrors('NOT_FOUND')
-  transcript(@Param('id', ParseUUIDPipe) id: string) {
-    return this.service.transcript(id);
+  @ApiErrors('NOT_FOUND', 'VALIDATION_ERROR')
+  transcript(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdminTranscriptAccessDto,
+    @CurrentAdmin() admin: AdminRow,
+    @Req() req: AppRequest,
+  ) {
+    return this.service.transcript(id, { adminId: admin.id, reason: dto.reason, ...clientContext(req) });
   }
 
   @Post('meetings/:id/reprocess')

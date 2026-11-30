@@ -4,6 +4,7 @@ import type { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { AppConfig } from '../../config/app-config';
 import { causeChain } from '../../common/errors/app.exception';
+import { exportFolder } from '../../common/files/export-files';
 import { storedRecordingPaths } from '../../common/files/recording-files';
 import { decryptString } from '../../common/utils/crypto.util';
 import { escapeHtml, renderTemplate } from '../../common/utils/template.util';
@@ -21,7 +22,7 @@ import { GoogleAccountsRepository, UsersRepository } from './users.repository';
 
 /**
  * Deletes a user and everything they own (DB cascade), plus queued jobs, stored files (recordings and capture
- * audio parts), a pending data export, sign-in sessions (they hold IP addresses and user agents) and Google
+ * audio parts), every data export file, sign-in sessions (they hold IP addresses and user agents) and Google
  * grants, then sends the goodbye email. Access tokens already issued stop working at once.
  */
 @Injectable()
@@ -79,8 +80,14 @@ export class AccountDeletionService {
     for (const r of reminders) await removeJob(this.notificationsQueue, JobId.reminder(r.id));
     await removeJob(this.syncQueue, JobId.sync(userId));
 
-    // A data export waiting to be downloaded goes too (user-flow §10).
+    // Data exports go too (user-flow §10): the one the current link points at, and every older file still in
+    // the user's export folder (the link may have expired before the daily cleanup removed the file).
     const exportPaths: string[] = [];
+    const storedExports = await this.storage.list(exportFolder(userId)).catch((err: unknown) => {
+      this.logger.warn({ userId, causes: causeChain(err) }, 'could not list data export files');
+      return [];
+    });
+    for (const f of storedExports) if (!f.folder) exportPaths.push(f.path);
     const pending = await this.redis.get(RedisKeys.dataExport(userId)).catch(() => null);
     if (pending) {
       try {

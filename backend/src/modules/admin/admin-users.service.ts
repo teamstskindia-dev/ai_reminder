@@ -25,6 +25,7 @@ import { AccountDeletionService } from '../users/account-deletion.service';
 import { toIntegration, toUser, toUserSettings, USER_INCLUDE } from '../users/users.mapper';
 import { UsersRepository } from '../users/users.repository';
 import { AdminMeetingsQueryDto, AdminUpdateUserDto, AdminUsersQueryDto } from './dto/admin.dto';
+import { AuditService } from './audit';
 import { QueueAdminService } from './queue-admin.service';
 
 const USER_SORT: Record<string, Prisma.UserOrderByWithRelationInput> = {
@@ -48,6 +49,7 @@ export class AdminUsersService {
     private readonly sessions: RefreshSessionService,
     private readonly blocklist: UserAccessBlocklist,
     private readonly queues: QueueAdminService,
+    private readonly audit: AuditService,
     @InjectQueue(QUEUE.MEETING_BOT) private readonly botQueue: Queue,
   ) {}
 
@@ -183,8 +185,26 @@ export class AdminUsersService {
     return { ...toMeetingDetail(row), user: user ?? { id: row.userId, email: '', name: null } };
   }
 
-  async transcript(id: string) {
-    await this.meetings.findDetail(id);
+  /**
+   * A user's private transcript, for admin and above with a reason. The view is written to the audit log
+   * first and fails closed: if the row cannot be written, the transcript is not returned.
+   */
+  async transcript(
+    id: string,
+    access: { adminId: string; reason: string; ip: string | null; userAgent: string | null },
+  ) {
+    const meeting = await this.meetings.findById(id);
+    if (!meeting) throw AppException.notFound('Meeting');
+    await this.audit.recordOrThrow({
+      adminId: access.adminId,
+      action: 'meeting.transcript_view',
+      entity: 'meetings',
+      entityId: id,
+      changes: { reason: access.reason, userId: meeting.userId, source: meeting.source },
+      ip: access.ip,
+      userAgent: access.userAgent,
+    });
+    securityLog('admin_transcript_view', { adminId: access.adminId, meetingId: id, userId: meeting.userId });
     return (await this.transcripts.listAll(id)).map(toTranscriptSegment);
   }
 

@@ -54,6 +54,8 @@ export const JOB = {
   TOOL_TASK_RETRY: 'tool-task-retry',
   /** Privacy (§10): build the user's data export and email the download link. */
   DATA_EXPORT: 'data-export',
+  /** Daily: deletes data export files whose 3-day download link has expired. */
+  EXPORT_CLEANUP: 'export-cleanup',
 } as const;
 
 /** Custom job ids (BullMQ forbids ':' in custom ids). */

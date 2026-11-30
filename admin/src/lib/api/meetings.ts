@@ -22,8 +22,9 @@ export const meetingsApi = {
   list: (params: MeetingListParams, signal?: AbortSignal) =>
     api.list<AdminMeetingListItem>('/admin/meetings', params, signal),
   get: (id: string, signal?: AbortSignal) => api.get<AdminMeetingDetail>(`/admin/meetings/${id}`, undefined, signal),
-  transcript: (id: string, signal?: AbortSignal) =>
-    api.get<TranscriptSegment[]>(`/admin/meetings/${id}/transcript`, undefined, signal),
+  /** Admin and above only. The reason is stored in the audit log with the view. */
+  transcript: (id: string, reason: string) =>
+    api.post<TranscriptSegment[]>(`/admin/meetings/${id}/transcript`, { reason }),
   reprocess: (id: string) => api.post<{ queued: true }>(`/admin/meetings/${id}/reprocess`),
   remove: (id: string) => api.delete(`/admin/meetings/${id}`),
 };
@@ -44,11 +45,15 @@ export function useMeeting(id: string) {
   });
 }
 
-export function useMeetingTranscript(id: string, enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.meetings.transcript(id),
-    queryFn: ({ signal }) => meetingsApi.transcript(id, signal),
-    enabled: Boolean(id) && enabled,
+/**
+ * Opens a user's private transcript. Each call is one audited view, so the result is never cached or
+ * refetched: leaving the tab or reloading asks for a reason again.
+ */
+export function useOpenTranscript(id: string) {
+  return useApiMutation({
+    mutationFn: (reason: string) => meetingsApi.transcript(id, reason),
+    success: false,
+    errorToast: false,
   });
 }
 
