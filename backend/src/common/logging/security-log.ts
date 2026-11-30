@@ -13,7 +13,8 @@ export type SecurityEvent =
   | 'user_sessions_revoked'
   | 'google_grant_revoked'
   | 'connected_app_access_lost'
-  | 'email_code_failed';
+  | 'email_code_failed'
+  | 'admin_transcript_view';
 
 /** Security events are logged at `warn` with a `security` tag so they can be alerted on. */
 export function securityLog(event: SecurityEvent, fields: Record<string, unknown> = {}): void {

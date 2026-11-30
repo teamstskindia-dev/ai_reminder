@@ -17,7 +17,7 @@ jest.mock('../../infra/mail/mail.service', () => ({ MailService: class {} }));
 
 const USER = 'user-1';
 
-function setup(opts: { pendingExport?: string } = {}) {
+function setup(opts: { pendingExport?: string; storedExports?: string[]; listFails?: boolean } = {}) {
   const order: string[] = [];
   const users = {
     getById: jest.fn(() => Promise.resolve({ id: USER, email: 'asha@example.com', name: 'Asha Rao' })),
@@ -39,7 +39,18 @@ function setup(opts: { pendingExport?: string } = {}) {
       return Promise.resolve();
     }),
   };
-  const storage = { remove: jest.fn(() => Promise.resolve()) };
+  const storage = {
+    remove: jest.fn(() => Promise.resolve()),
+    list: jest.fn((folder: string) =>
+      opts.listFails
+        ? Promise.reject(new Error('storage down'))
+        : Promise.resolve(
+            folder === `exports/${USER}`
+              ? (opts.storedExports ?? []).map((path) => ({ path, folder: false, createdAt: new Date() }))
+              : [],
+          ),
+    ),
+  };
   const prisma = {
     userProfile: { findUnique: jest.fn(() => Promise.resolve(null)) },
     meeting: {
@@ -113,5 +124,20 @@ describe('AccountDeletionService', () => {
     const { service, storage } = setup({ pendingExport: JSON.stringify({ path: `${USER}/export.json`, token: 't' }) });
     await service.deleteUser(USER);
     expect(storage.remove).toHaveBeenCalledWith(expect.arrayContaining([`${USER}/export.json`]));
+  });
+
+  it('removes old export files whose download link has already expired', async () => {
+    const old = [`exports/${USER}/old-token-1.json`, `exports/${USER}/old-token-2.json`];
+    const { service, storage } = setup({ storedExports: old });
+    await service.deleteUser(USER);
+    expect(storage.list).toHaveBeenCalledWith(`exports/${USER}`);
+    expect(storage.remove).toHaveBeenCalledWith(expect.arrayContaining(old));
+  });
+
+  it('still deletes the account when the export folder cannot be listed', async () => {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { service, order } = setup({ listFails: true });
+    await service.deleteUser(USER);
+    expect(order).toContain('delete-user');
   });
 });

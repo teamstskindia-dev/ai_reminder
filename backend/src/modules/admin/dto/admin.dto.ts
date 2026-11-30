@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -151,6 +151,19 @@ export class AdminMeetingsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsDateTime()
   to?: string;
+}
+
+/** Why an admin needs to read a user's private transcript; stored in the audit log with the view. */
+export class AdminTranscriptAccessDto {
+  @ApiProperty({
+    minLength: 10,
+    maxLength: 500,
+    example: 'Support ticket #4821: user reports the report is missing their action items',
+  })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(10, 500, { message: 'reason must be between 10 and 500 characters' })
+  reason: string;
 }
 
 // ---------- settings ----------

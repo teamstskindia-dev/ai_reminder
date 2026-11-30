@@ -5,6 +5,7 @@ import type { Redis } from 'ioredis';
 import { AppConfig } from '../../config/app-config';
 import { AppException } from '../../common/errors/app.exception';
 import type { DataExportStatus } from '../../common/types/api.types';
+import { EXPORTS_ROOT, exportFolder } from '../../common/files/export-files';
 import { randomToken } from '../../common/utils/crypto.util';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { addJob } from '../../infra/queue/job-utils';
@@ -21,6 +22,8 @@ const COOLDOWN_MS = 10 * 60_000;
 /** A "preparing" export older than this is treated as failed (the worker died mid-way). */
 const STALE_MS = 30 * 60_000;
 export const EXPORT_TOKEN_RE = /^[A-Za-z0-9_-]{24,100}$/;
+/** Files are deleted once the link has expired (plus an hour, so a download in progress is not cut off). */
+export const EXPORT_RETENTION_MS = LINK_TTL_SECONDS * 1000 + 3_600_000;
 
 interface StoredStatus {
   status: 'preparing' | 'ready';
@@ -32,7 +35,7 @@ interface StoredStatus {
 
 /**
  * Privacy (user-flow §10): export everything the friend remembers. The export is built by the worker as one
- * JSON file (no tokens or secrets), kept for 3 days, and the link is emailed ("Data export ready") and shown in
+ * JSON file (no tokens or secrets), kept for 3 days (then deleted by the daily cleanup), and the link is emailed ("Data export ready") and shown in
  * the app. The link carries a long random token; nothing else identifies the file.
  */
 @Injectable()
@@ -103,7 +106,7 @@ export class PrivacyService {
     if (!data) return null;
     const previous = await this.stored(userId);
     const token = randomToken(32);
-    const path = `exports/${userId}/${token}.json`;
+    const path = `${exportFolder(userId)}/${token}.json`;
     const body = Buffer.from(JSON.stringify(data, null, 2), 'utf8');
     await this.storage.upload(path, body, 'application/json');
     if (previous?.path && previous.path !== path) await this.storage.remove([previous.path]).catch(() => undefined);
@@ -146,6 +149,31 @@ export class PrivacyService {
     const blob = await this.storage.download(path);
     const body = Buffer.from(await blob.arrayBuffer());
     return { body, filename: `my-data-${new Date().toISOString().slice(0, 10)}.json` };
+  }
+
+  /**
+   * Daily cleanup (worker, `companion` queue `export-cleanup` job): deletes every export file older than the
+   * link lifetime. Once the link has expired nobody can download the file, so keeping it only keeps a full
+   * copy of the user's meetings, transcripts and emails around for ever.
+   */
+  async purgeExpiredExports(now: Date = new Date()): Promise<{ scanned: number; deleted: number }> {
+    if (!this.storage.configured) return { scanned: 0, deleted: 0 };
+    const cutoff = now.getTime() - EXPORT_RETENTION_MS;
+    const userFolders = (await this.storage.list(EXPORTS_ROOT)).filter((e) => e.folder);
+    let scanned = 0;
+    const expired: string[] = [];
+    for (const folder of userFolders) {
+      const files = (await this.storage.list(folder.path)).filter((e) => !e.folder);
+      scanned += files.length;
+      // A file with no timestamp is left for the next run rather than guessed at.
+      for (const f of files) if (f.createdAt && f.createdAt.getTime() < cutoff) expired.push(f.path);
+    }
+    await this.storage.remove(expired);
+    this.logger.log(
+      { scanned, deleted: expired.length, before: new Date(cutoff).toISOString() },
+      'expired data exports deleted',
+    );
+    return { scanned, deleted: expired.length };
   }
 
   /** Everything the user owns, without tokens, secrets or internal ids of other systems. */

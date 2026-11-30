@@ -23,7 +23,6 @@ export const queryKeys = {
     all: ['meetings'] as const,
     list: (params: QueryParams) => ['meetings', 'list', params] as const,
     detail: (id: string) => ['meetings', 'detail', id] as const,
-    transcript: (id: string) => ['meetings', 'transcript', id] as const,
   },
   settings: {
     all: ['settings'] as const,

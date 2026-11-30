@@ -1,5 +1,5 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, resolve, sep } from 'node:path';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve, sep } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { AppConfig } from '../../config/app-config';
@@ -8,6 +8,14 @@ import { callExternal } from '../external/external-call';
 
 /** Supabase Storage accepts at most 1000 paths per remove call. */
 export const REMOVE_BATCH_SIZE = 1000;
+
+export interface StoredEntry {
+  /** Full storage path, e.g. `exports/<userId>/<token>.json`. */
+  path: string;
+  folder: boolean;
+  /** When the file was written; null for folders (or when the backend does not say). */
+  createdAt: Date | null;
+}
 
 /**
  * Supabase Storage (service role, server only) for the private `recordings` bucket.
@@ -97,6 +105,54 @@ export class StorageService {
       if (error || !data) throw error ?? new Error('storage download returned no data');
       return data;
     });
+  }
+
+  /**
+   * Files directly inside `folder` (not recursive), with their full path and creation time. Sub-folders are
+   * returned as `{ folder: true }` entries so callers can walk one level deeper. Returns [] when storage is
+   * not configured or the folder does not exist.
+   */
+  async list(folder: string): Promise<StoredEntry[]> {
+    const prefix = folder.replace(/\/+$/, '');
+    if (this.localRoot) {
+      const dir = prefix ? this.localPath(prefix) : this.localRoot;
+      const names = await readdir(dir, { withFileTypes: true }).catch(() => []);
+      return Promise.all(
+        names.map(async (d) => {
+          const path = prefix ? `${prefix}/${d.name}` : d.name;
+          if (d.isDirectory()) return { path, folder: true, createdAt: null };
+          const st = await stat(join(dir, d.name)).catch(() => null);
+          return { path, folder: false, createdAt: st ? st.mtime : null };
+        }),
+      );
+    }
+    if (!this.client) return [];
+    const bucket = this.client.storage.from(this.bucket);
+    const out: StoredEntry[] = [];
+    const pageSize = 1000;
+    for (let offset = 0; ; offset += pageSize) {
+      const page = await callExternal(
+        { provider: 'storage', operation: 'list', retries: 2, timeoutMs: 30_000 },
+        async () => {
+          const { data, error } = await bucket.list(prefix, {
+            limit: pageSize,
+            offset,
+            sortBy: { column: 'name', order: 'asc' },
+          });
+          if (error) throw error;
+          return data ?? [];
+        },
+      );
+      for (const f of page) {
+        const path = prefix ? `${prefix}/${f.name}` : f.name;
+        // Supabase lists folders as entries without an id.
+        const isFolder = !f.id;
+        const created = f.updated_at ?? f.created_at ?? null;
+        out.push({ path, folder: isFolder, createdAt: created ? new Date(created) : null });
+      }
+      if (page.length < pageSize) break;
+    }
+    return out;
   }
 
   /**

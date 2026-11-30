@@ -1,6 +1,7 @@
 import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor, SetMetadata } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Observable, tap } from 'rxjs';
+import { AppException } from '../../common/errors/app.exception';
 import { clientContext } from '../../common/http/request.types';
 import type { AppRequest } from '../../common/http/request.types';
 import { Prisma } from '../../infra/prisma/models';
@@ -39,29 +40,49 @@ export class AuditService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async record(entry: {
-    adminId: string | null;
-    action: string;
-    entity: string;
-    entityId: string | null;
-    changes: unknown;
-    ip: string | null;
-    userAgent: string | null;
-  }): Promise<void> {
+  /** Best effort: a failed write is logged and never fails the admin's request (used after mutations). */
+  async record(entry: AuditEntry): Promise<void> {
     try {
-      await this.prisma.auditLog.create({
-        data: {
-          ...entry,
-          changes:
-            entry.changes === null || entry.changes === undefined
-              ? Prisma.DbNull
-              : (entry.changes as Prisma.InputJsonValue),
-        },
-      });
+      await this.write(entry);
     } catch (err) {
       this.logger.error({ action: entry.action, errName: (err as Error).name }, 'audit log write failed');
     }
   }
+
+  /**
+   * Fail closed: throws when the row cannot be written. Used before handing out sensitive data (a user's
+   * transcript), so nobody can read it without leaving a trace.
+   */
+  async recordOrThrow(entry: AuditEntry): Promise<void> {
+    try {
+      await this.write(entry);
+    } catch (err) {
+      this.logger.error({ action: entry.action, errName: (err as Error).name }, 'audit log write failed');
+      throw AppException.internal('Could not record this access in the audit log. Please try again.', err);
+    }
+  }
+
+  private async write(entry: AuditEntry): Promise<void> {
+    await this.prisma.auditLog.create({
+      data: {
+        ...entry,
+        changes:
+          entry.changes === null || entry.changes === undefined
+            ? Prisma.DbNull
+            : (entry.changes as Prisma.InputJsonValue),
+      },
+    });
+  }
+}
+
+export interface AuditEntry {
+  adminId: string | null;
+  action: string;
+  entity: string;
+  entityId: string | null;
+  changes: unknown;
+  ip: string | null;
+  userAgent: string | null;
 }
 
 /** Writes one audit_logs row after every successful @Audited admin mutation. */
