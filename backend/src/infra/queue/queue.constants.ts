@@ -29,6 +29,8 @@ export const JOB = {
   CLEANUP: 'cleanup',
   RECALL_EVENT: 'recall-event',
   REMINDER_FOLLOWUP: 'reminder-followup',
+  /** Every 15 minutes: pending reminders whose delayed job is missing or stale are scheduled again. */
+  REMINDER_RECONCILE: 'reminder-reconcile',
   RHYTHM_TICK: 'rhythm-tick',
   MORNING_BRIEF: 'morning-brief',
   EVENING_CHECKIN: 'evening-checkin',

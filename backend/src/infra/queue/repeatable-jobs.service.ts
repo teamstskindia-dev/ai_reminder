@@ -15,6 +15,7 @@ export class RepeatableJobsService implements OnApplicationBootstrap {
     @InjectQueue(QUEUE.DIGEST) private readonly digestQueue: Queue,
     @InjectQueue(QUEUE.COMPANION) private readonly companionQueue: Queue,
     @InjectQueue(QUEUE.INTEGRATIONS) private readonly integrationsQueue: Queue,
+    @InjectQueue(QUEUE.NOTIFICATIONS) private readonly notificationsQueue: Queue,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -36,6 +37,12 @@ export class RepeatableJobsService implements OnApplicationBootstrap {
         'rhythm-5min',
         { pattern: '*/5 * * * *' },
         { name: JOB.RHYTHM_TICK, data: {} },
+      );
+      // Each reminder relies on one delayed job: this puts back any that went missing (Redis down / data loss).
+      await this.notificationsQueue.upsertJobScheduler(
+        'reminder-reconcile-15min',
+        { pattern: '*/15 * * * *' },
+        { name: JOB.REMINDER_RECONCILE, data: {} },
       );
       // Data exports (§10): the file is deleted once its 3-day link has expired.
       await this.companionQueue.upsertJobScheduler(

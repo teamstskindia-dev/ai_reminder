@@ -111,20 +111,27 @@ export class EmailTriageService {
     private readonly settings: SettingsService,
   ) {}
 
-  async triage(user: TriageInput, emails: RawEmail[]): Promise<Triage[]> {
-    const results: Triage[] = [];
+  /**
+   * One result per email, in order. `null` means the AI could not check that email (the service was down,
+   * errored or skipped it): the caller keeps it as "not checked yet" and asks again on a later sync, instead
+   * of filing it as FYI for good. When the AI is not set up at all (mock mode, no prompt) or refuses the
+   * content, the rules' answer is final.
+   */
+  async triage(user: TriageInput, emails: RawEmail[]): Promise<(Triage | null)[]> {
+    const results: (Triage | null)[] = [];
     for (let i = 0; i < emails.length; i += BATCH) {
       results.push(...(await this.batch(user, emails.slice(i, i + BATCH))));
     }
     return results;
   }
 
-  private fallback(e: RawEmail): Triage {
+  /** The rules' best guess (keyword heuristics), used while the AI has not checked an email. */
+  fallback(e: RawEmail): Triage {
     const h = heuristicTriage(e);
     return { category: h.category === 'sensitive' ? 'fyi' : h.category, summary: h.summary, why: h.why, detected: [] };
   }
 
-  private async batch(user: TriageInput, emails: RawEmail[]): Promise<Triage[]> {
+  private async batch(user: TriageInput, emails: RawEmail[]): Promise<(Triage | null)[]> {
     if (this.gemini.isMock) return emails.map((e) => this.fallback(e));
     try {
       const [ai, prompt, branding] = await Promise.all([
@@ -163,7 +170,8 @@ export class EmailTriageService {
       const parsed = out.parse(parseJsonLoose(raw));
       return emails.map((e, i) => {
         const item = parsed.items.find((x) => x.index === i);
-        if (!item) return this.fallback(e);
+        // The model skipped this one: not checked, try again later.
+        if (!item) return null;
         return {
           category: item.category,
           summary: item.summary || e.subject?.slice(0, 140) || null,
@@ -185,10 +193,10 @@ export class EmailTriageService {
         };
       });
     } catch (err) {
-      if (!(err instanceof GeminiBlockedError)) {
-        this.logger.warn({ causes: causeChain(err) }, 'email triage fell back to rules');
-      }
-      return emails.map((e) => this.fallback(e));
+      // Refused on safety grounds: asking again gives the same answer, so the rules decide for good.
+      if (err instanceof GeminiBlockedError) return emails.map((e) => this.fallback(e));
+      this.logger.warn({ causes: causeChain(err), emails: emails.length }, 'email triage failed; retried next sync');
+      return emails.map(() => null);
     }
   }
 }

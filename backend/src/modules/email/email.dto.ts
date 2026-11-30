@@ -111,6 +111,11 @@ export class EmailItem implements Contract.EmailItem {
   @ApiInteger({ minimum: 0 }) openDetected: number;
   /** The sender is on the user's always-alert list. */
   isVip: boolean;
+  /**
+   * false while the AI has not checked this email yet (it was down or erroring): the category is the rules'
+   * guess and is updated, with an alert if it turns out urgent, once the AI checks it on a later sync.
+   */
+  checked: boolean;
 }
 
 export class EmailDetail extends EmailItem implements Contract.EmailDetail {

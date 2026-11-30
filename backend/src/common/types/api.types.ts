@@ -976,6 +976,8 @@ export interface EmailItem {
   /** Deadlines, bills, bookings and travel still to confirm. */
   openDetected: number;
   isVip: boolean;
+  /** false while the AI has not checked it yet: the category is a rules-based guess, updated later. */
+  checked: boolean;
 }
 
 export interface EmailDetail extends EmailItem {
