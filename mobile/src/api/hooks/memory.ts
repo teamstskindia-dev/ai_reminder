@@ -16,6 +16,7 @@ import {
   removeCorrection,
   requestExport,
   searchMemory,
+  updateKeyPoints,
   updatePerson,
   updateProfile,
   updateSummary,
@@ -97,6 +98,11 @@ export function useFixName(conversationId: string) {
 export function useUpdateSummary(conversationId: string) {
   const invalidate = useInvalidateMemory();
   return useMutation({ mutationFn: (summary: string) => updateSummary(conversationId, summary), onSuccess: invalidate });
+}
+
+export function useUpdateKeyPoints(conversationId: string) {
+  const invalidate = useInvalidateMemory();
+  return useMutation({ mutationFn: (keyPoints: string[]) => updateKeyPoints(conversationId, keyPoints), onSuccess: invalidate });
 }
 
 export function useUpdateTranscriptLine(conversationId: string) {

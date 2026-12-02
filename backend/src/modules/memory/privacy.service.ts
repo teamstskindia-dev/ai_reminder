@@ -222,6 +222,7 @@ export class PrivacyService {
           durationSeconds: true,
           attendees: true,
           bookmarks: true,
+          userNotes: true,
           report: {
             select: {
               summary: true,

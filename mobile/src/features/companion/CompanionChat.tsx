@@ -149,6 +149,7 @@ export function CompanionChat({
               placeholderTextColor={theme.colors.textMuted}
               selectionColor={theme.colors.primary}
               cursorColor={theme.colors.primary}
+              selectionHandleColor="transparent"
               multiline
               maxLength={1000}
               editable={!transcribe.isPending}

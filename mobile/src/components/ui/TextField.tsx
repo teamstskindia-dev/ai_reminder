@@ -47,6 +47,7 @@ export function TextField({ label, hint, error, icon: Icon, containerStyle, mult
           placeholderTextColor={theme.colors.textMuted}
           selectionColor={theme.colors.primary}
           cursorColor={theme.colors.primary}
+          selectionHandleColor="transparent"
           onFocus={(e) => {
             setFocused(true);
             onFocus?.(e);

@@ -237,6 +237,7 @@ export class CapturesService {
     const row = await this.findRow(userId, id);
     const data: Prisma.MeetingUncheckedUpdateInput = {};
     if (dto.title?.trim()) data.title = dto.title.trim();
+    if (dto.notes !== undefined) data.userNotes = dto.notes?.trim() || null;
     if (dto.linkedMeetingId === null) data.linkedMeetingId = null;
     else if (dto.linkedMeetingId) {
       const event = await this.eventForLink(userId, dto.linkedMeetingId);

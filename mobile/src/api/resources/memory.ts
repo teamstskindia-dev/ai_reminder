@@ -54,6 +54,14 @@ export function updateSummary(conversationId: string, summary: string): Promise<
   return api<{ summary: string }>(`/memory/conversations/${conversationId}/summary`, { method: 'PATCH', body: { summary } });
 }
 
+/** Replaces the conversation's key points (blank ones are dropped). */
+export function updateKeyPoints(conversationId: string, keyPoints: string[]): Promise<{ keyPoints: string[] }> {
+  return api<{ keyPoints: string[] }>(`/memory/conversations/${conversationId}/key-points`, {
+    method: 'PATCH',
+    body: { keyPoints },
+  });
+}
+
 export function updateTranscriptLine(conversationId: string, seq: number, text: string): Promise<{ seq: number; text: string }> {
   return api<{ seq: number; text: string }>(`/memory/conversations/${conversationId}/transcript/${seq}`, {
     method: 'PATCH',

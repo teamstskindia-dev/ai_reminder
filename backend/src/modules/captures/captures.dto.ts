@@ -119,6 +119,13 @@ export class UpdateCaptureDto {
   @IsOptional()
   @IsUUID()
   linkedMeetingId?: string | null;
+
+  /** "Your notes": the user's own text on this recording. Blank or null clears it. */
+  @ApiProperty({ required: false, maxLength: 10_000, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10_000)
+  notes?: string | null;
 }
 
 export class FollowUpDecisionDto {
@@ -252,6 +259,8 @@ export class CaptureDetail extends CaptureListItem implements Contract.CaptureDe
   summary: string | null;
   keyPoints: string[];
   decisions: string[];
+  /** "Your notes": the user's own text on this recording. */
+  notes: string | null;
   @ApiProperty({ type: [CaptureBookmark] }) bookmarks: CaptureBookmark[];
   @ApiProperty({ type: [ActionItem] }) actionItems: ActionItem[];
   @ApiProperty({ type: [Reminder] }) reminders: Reminder[];

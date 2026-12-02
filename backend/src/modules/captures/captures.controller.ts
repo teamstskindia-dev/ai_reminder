@@ -135,7 +135,7 @@ export class CapturesController {
 
   @Patch(':id')
   @ApiOperation({
-    summary: 'Rename a recording, or link it to a calendar meeting',
+    summary: 'Rename a recording, edit its notes, or link it to a calendar meeting',
     description:
       'With `linkedMeetingId` the recording belongs to that calendar meeting: its attendees are copied and, once ' +
       'processed, a follow-up email is drafted. `linkedMeetingId: null` keeps it standalone.',
