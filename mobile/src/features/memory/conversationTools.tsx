@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Share } from 'react-native';
 
 import { getErrorMessage } from '@/api/errors';
-import { useFixName, useUpdateSummary, useUpdateTranscriptLine } from '@/api/hooks/memory';
+import { useFixName, useUpdateKeyPoints, useUpdateSummary, useUpdateTranscriptLine } from '@/api/hooks/memory';
 import { PromptDialog } from '@/components/ui/PromptDialog';
 import { haptics } from '@/utils/haptics';
 import { toast } from '@/utils/toast';
@@ -24,6 +24,7 @@ export async function shareSummary(c: {
   summary: string | null;
   keyPoints?: string[];
   todos?: string[];
+  notes?: string | null;
 }): Promise<void> {
   const date = new Date(c.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   const parts = [
@@ -31,6 +32,14 @@ export async function shareSummary(c: {
     c.summary ? plain(c.summary) : null,
     c.keyPoints?.length ? `Key points:\n${c.keyPoints.map((p) => `• ${p}`).join('\n')}` : null,
     c.todos?.length ? `To-dos:\n${c.todos.map((t) => `• ${t}`).join('\n')}` : null,
+    c.notes?.trim()
+      ? `My notes:\n${c.notes
+          .split('\n')
+          .map((n) => n.trim())
+          .filter(Boolean)
+          .map((n) => `• ${n}`)
+          .join('\n')}`
+      : null,
   ].filter(Boolean);
   try {
     await Share.share({ title: c.title, message: parts.join('\n\n') });
@@ -46,9 +55,12 @@ export async function shareSummary(c: {
 export function useConversationFixes(conversationId: string) {
   const fixName = useFixName(conversationId);
   const updateSummary = useUpdateSummary(conversationId);
+  const updateKeyPoints = useUpdateKeyPoints(conversationId);
   const updateLine = useUpdateTranscriptLine(conversationId);
   const [nameFrom, setNameFrom] = useState<string | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
+  /** The key points being edited, one per line. */
+  const [points, setPoints] = useState<string | null>(null);
   const [line, setLine] = useState<{ seq: number; text: string } | null>(null);
   const generic = nameFrom ? GENERIC.test(nameFrom.trim()) : false;
 
@@ -102,6 +114,26 @@ export function useConversationFixes(conversationId: string) {
         }}
       />
       <PromptDialog
+        visible={points !== null}
+        title="Fix the key points"
+        message="One point per line."
+        initialValue={points ?? ''}
+        maxLength={7_500}
+        multiline
+        onCancel={() => setPoints(null)}
+        onSubmit={(value) => {
+          const before = points;
+          setPoints(null);
+          if (value === before) return;
+          const list = value
+            .split('\n')
+            .map((p) => p.replace(/^\s*[•\-*]\s*/, '').trim())
+            .filter(Boolean)
+            .slice(0, 15);
+          updateKeyPoints.mutate(list, { onError: (e) => toast(getErrorMessage(e)) });
+        }}
+      />
+      <PromptDialog
         visible={line !== null}
         title="Fix this line"
         initialValue={line?.text ?? ''}
@@ -122,8 +154,9 @@ export function useConversationFixes(conversationId: string) {
   return {
     fixName: (from: string) => setNameFrom(from),
     editSummary: (text: string) => setSummary(text),
+    editKeyPoints: (list: string[]) => setPoints(list.join('\n')),
     editLine: (seq: number, text: string) => setLine({ seq, text }),
     dialogs,
-    busy: fixName.isPending || updateSummary.isPending,
+    busy: fixName.isPending || updateSummary.isPending || updateKeyPoints.isPending,
   };
 }

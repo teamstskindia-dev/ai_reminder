@@ -95,6 +95,7 @@ export function toCaptureDetail(row: CaptureDetailRow, eventSuggestions: EventRo
     summary: row.report?.summary ?? null,
     keyPoints: arr<string>(row.report?.keyPoints),
     decisions: arr<string>(row.report?.decisions),
+    notes: row.userNotes,
     bookmarks: toBookmarks(row.bookmarks),
     actionItems: row.actionItems.map((i) => toActionItem(i, row.title)),
     reminders: row.reminders.map(toReminder),

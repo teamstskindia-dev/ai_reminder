@@ -501,6 +501,8 @@ export interface CaptureDetail extends CaptureListItem {
   summary: string | null;
   keyPoints: string[];
   decisions: string[];
+  /** "Your notes": the user's own text on this recording. */
+  notes: string | null;
   bookmarks: CaptureBookmark[];
   actionItems: ActionItem[];
   reminders: Reminder[];

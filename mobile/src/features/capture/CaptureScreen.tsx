@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from 'expo';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import {
   AlarmClock,
@@ -6,10 +7,12 @@ import {
   ChevronDown,
   ChevronUp,
   CircleAlert,
+  Copy,
   HelpCircle,
   ListChecks,
   Mic,
   Pencil,
+  Plus,
   RotateCw,
   Share2,
   Sparkles,
@@ -17,10 +20,17 @@ import {
   Users,
 } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useCapture, useDeleteCapture, useRenameCapture, useRetryCapture, useReviewCapture } from '@/api/hooks/captures';
+import {
+  useCapture,
+  useDeleteCapture,
+  useRenameCapture,
+  useRetryCapture,
+  useReviewCapture,
+  useUpdateCaptureNotes,
+} from '@/api/hooks/captures';
 import { useTranscript } from '@/api/hooks/meetings';
 import { useProfile } from '@/api/hooks/onboarding';
 import { getErrorMessage } from '@/api/errors';
@@ -45,6 +55,7 @@ import { openActionItemEditor, useActionItemActions } from '@/features/action-it
 import { ReminderRow } from '@/features/reminders/ReminderRow';
 import { useReminderMenu } from '@/features/reminders/useReminderMenu';
 import { goBack } from '@/features/navigation/goBack';
+import { useFallbackBack } from '@/features/navigation/useFallbackBack';
 import { pick } from '@/features/setup/shared';
 import { useTheme } from '@/theme/ThemeProvider';
 import { MAX_CONTENT_WIDTH } from '@/theme/tokens';
@@ -65,6 +76,36 @@ const MOOD: Record<CaptureMood, { emoji: string; en: string; hi: string }> = {
   stressed: { emoji: '😣', en: 'Stressed', hi: 'Tension mein' },
   low: { emoji: '😞', en: 'Low', hi: 'Udaas' },
 };
+
+/**
+ * Copies the key points. An app build made before expo-clipboard was added has no native clipboard
+ * module, so it is loaded only when present (importing it would crash that build); without it the
+ * system share sheet opens instead, which has its own Copy.
+ */
+async function copyKeyPoints(points: string[], lang: LanguageStyle): Promise<void> {
+  const text = points.map((p) => `• ${p}`).join('\n');
+  try {
+    if (requireOptionalNativeModule('ExpoClipboard')) {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const Clipboard = require('expo-clipboard') as typeof import('expo-clipboard');
+      await Clipboard.setStringAsync(text);
+      haptics.success();
+      toast(pick(lang, 'Key points copied', 'Key points copy ho gaye'));
+      return;
+    }
+    await Share.share({ message: text });
+  } catch {
+    toast(pick(lang, 'Couldn’t copy', 'Copy nahi ho paya'));
+  }
+}
+
+/** "Your notes" are stored one per line. */
+function splitNotes(notes: string | null | undefined): string[] {
+  return (notes ?? '')
+    .split('\n')
+    .map((n) => n.trim())
+    .filter(Boolean);
+}
 
 interface Draft {
   decision: 'confirm' | 'dismiss' | null;
@@ -193,9 +234,17 @@ export function CaptureScreen({ id }: { id: string }) {
   const [edits, setEdits] = useState<Record<string, Draft>>({});
   const [factChoices, setFactChoices] = useState<Record<string, boolean>>({});
   const [renaming, setRenaming] = useState(false);
+  /** The note being written: `index` null adds a new one. */
+  const [noteEdit, setNoteEdit] = useState<{ index: number | null; text: string } | null>(null);
+  const saveNotes = useUpdateCaptureNotes(id);
+  const notes = useMemo(() => splitNotes(query.data?.notes), [query.data?.notes]);
+  const saveNoteList = (list: string[]) =>
+    saveNotes.mutate(list.join('\n'), { onError: (e) => toast(getErrorMessage(e)) });
   const [showTranscript, setShowTranscript] = useState(false);
   const transcript = useTranscript(id, showTranscript && capture?.status === 'completed');
   const fixes = useConversationFixes(id);
+  /** Opened from a notification or link with nothing behind it: back goes Home instead of closing the app. */
+  const fallbackBack = useFallbackBack();
 
   // Items are edited on other screens (to-do and reminder editors): refresh when coming back.
   useFocusEffect(
@@ -292,6 +341,7 @@ export function CaptureScreen({ id }: { id: string }) {
     <Stack.Screen
       options={{
         title: '',
+        headerLeft: fallbackBack,
         headerRight: () =>
           capture ? (
             <View style={styles.headerActions}>
@@ -306,6 +356,7 @@ export function CaptureScreen({ id }: { id: string }) {
                       summary: capture.summary,
                       keyPoints: capture.keyPoints,
                       todos: capture.actionItems.map((a) => a.title),
+                      notes: capture.notes,
                     })
                   }
                 />
@@ -426,20 +477,40 @@ export function CaptureScreen({ id }: { id: string }) {
                   onAction={() => fixes.editSummary(capture.summary ?? '')}
                 />
                 <Card>
-                  <View style={styles.cardBody}>
-                    <Markdown>{capture.summary}</Markdown>
-                    {capture.keyPoints.length ? (
-                      <View style={styles.bullets}>
-                        {capture.keyPoints.slice(0, 6).map((p, i) => (
-                          <Text key={i} variant="callout" tone="secondary">
-                            • {p}
-                          </Text>
-                        ))}
-                      </View>
-                    ) : null}
-                  </View>
+                  <Markdown>{capture.summary}</Markdown>
                 </Card>
               </View>
+            ) : null}
+
+            {capture.keyPoints.length ? (
+              <Card>
+                <View style={styles.cardBody}>
+                  <View style={styles.cardHeader}>
+                    <Text variant="bodyStrong" accessibilityRole="header" style={styles.flex}>
+                      {pick(lang, 'Key points', 'Key points')}
+                    </Text>
+                    <IconButton
+                      icon={Pencil}
+                      size={18}
+                      accessibilityLabel={pick(lang, 'Edit key points', 'Key points theek karo')}
+                      onPress={() => fixes.editKeyPoints(capture.keyPoints)}
+                    />
+                    <IconButton
+                      icon={Copy}
+                      size={18}
+                      accessibilityLabel={pick(lang, 'Copy key points', 'Key points copy karo')}
+                      onPress={() => void copyKeyPoints(capture.keyPoints, lang)}
+                    />
+                  </View>
+                  <View style={styles.bullets}>
+                    {capture.keyPoints.map((p, i) => (
+                      <Text key={i} variant="callout" tone="secondary">
+                        • {p}
+                      </Text>
+                    ))}
+                  </View>
+                </View>
+              </Card>
             ) : null}
 
             <View style={styles.section}>
@@ -490,6 +561,60 @@ export function CaptureScreen({ id }: { id: string }) {
                 </Card>
               )}
             </View>
+
+            <Card>
+              <View style={styles.cardBody}>
+                <View style={styles.cardHeader}>
+                  <Text variant="bodyStrong" accessibilityRole="header" style={styles.flex}>
+                    {pick(lang, 'Your notes', 'Your notes')}
+                  </Text>
+                  <IconButton
+                    icon={Plus}
+                    size={18}
+                    accessibilityLabel={pick(lang, 'Add a note', 'Note jodo')}
+                    onPress={() => setNoteEdit({ index: null, text: '' })}
+                  />
+                </View>
+                {notes.length ? (
+                  <View style={styles.noteList}>
+                    {notes.map((n, i) => (
+                      <View key={`${i}-${n}`} style={styles.noteRow}>
+                        <Touchable
+                          accessibilityRole="button"
+                          accessibilityHint={pick(lang, 'Edit this note', 'Is note ko badlo')}
+                          onPress={() => setNoteEdit({ index: i, text: n })}
+                          style={styles.flex}
+                        >
+                          <Text variant="callout">• {n}</Text>
+                        </Touchable>
+                        <IconButton
+                          icon={Pencil}
+                          size={16}
+                          accessibilityLabel={pick(lang, `Edit note ${i + 1}`, `Note ${i + 1} badlo`)}
+                          onPress={() => setNoteEdit({ index: i, text: n })}
+                        />
+                        <IconButton
+                          icon={Trash2}
+                          size={16}
+                          accessibilityLabel={pick(lang, `Delete note ${i + 1}`, `Note ${i + 1} hatao`)}
+                          onPress={() => saveNoteList(notes.filter((_, j) => j !== i))}
+                        />
+                      </View>
+                    ))}
+                  </View>
+                ) : (
+                  <Touchable accessibilityRole="button" onPress={() => setNoteEdit({ index: null, text: '' })}>
+                    <Text variant="callout" tone="muted">
+                      {pick(
+                        lang,
+                        'Add anything to keep with this conversation: a point that was missed, an idea, a detail.',
+                        'Is baatcheet ke saath kuch bhi jodo: koi chhoota point, idea ya detail.',
+                      )}
+                    </Text>
+                  </Touchable>
+                )}
+              </View>
+            </Card>
 
             {insights?.people.length ? (
               <View style={styles.section}>
@@ -636,6 +761,32 @@ export function CaptureScreen({ id }: { id: string }) {
       ) : null}
 
       <PromptDialog
+        visible={noteEdit !== null}
+        title={noteEdit?.index == null ? pick(lang, 'Add a note', 'Note jodo') : pick(lang, 'Edit note', 'Note badlo')}
+        message={
+          noteEdit?.index == null
+            ? undefined
+            : pick(lang, 'Clear the text to delete this note.', 'Text mita doge to ye note hat jayega.')
+        }
+        initialValue={noteEdit?.text ?? ''}
+        placeholder={pick(lang, 'Write anything…', 'Kuch bhi likho…')}
+        maxLength={2_000}
+        multiline
+        onCancel={() => setNoteEdit(null)}
+        onSubmit={(value) => {
+          const current = noteEdit;
+          setNoteEdit(null);
+          if (!current) return;
+          // One note per line in storage, so a note is kept on a single line.
+          const text = value.replace(/\s+/g, ' ').trim();
+          if (current.index === null) {
+            if (text) saveNoteList([...notes, text]);
+          } else if (text !== current.text) {
+            saveNoteList(text ? notes.map((n, i) => (i === current.index ? text : n)) : notes.filter((_, i) => i !== current.index));
+          }
+        }}
+      />
+      <PromptDialog
         visible={renaming}
         title={pick(lang, 'Rename', 'Naam badlo')}
         initialValue={capture.title}
@@ -717,6 +868,22 @@ const styles = StyleSheet.create({
   },
   bullets: {
     gap: 4,
+  },
+  noteList: {
+    gap: 2,
+  },
+  noteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 0,
+    marginRight: -8,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: -8,
+    marginRight: -8,
   },
   emoji: {
     fontSize: 22,

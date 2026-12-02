@@ -10,6 +10,7 @@ import {
   fetchCaptures,
   linkCapture,
   renameCapture,
+  updateCaptureNotes,
   retryCapture,
   reviewCapture,
 } from '../resources/captures';
@@ -58,6 +59,11 @@ export function useReviewCapture(id: string) {
 export function useRenameCapture(id: string) {
   const refresh = useRefreshAfter();
   return useMutation({ mutationFn: (title: string) => renameCapture(id, title), onSuccess: refresh });
+}
+
+export function useUpdateCaptureNotes(id: string) {
+  const refresh = useRefreshAfter();
+  return useMutation({ mutationFn: (notes: string) => updateCaptureNotes(id, notes), onSuccess: refresh });
 }
 
 export function useLinkCapture(id: string) {

@@ -65,7 +65,7 @@ $json$::jsonb),
 $json$::jsonb),
 ('ai', false, 'Gemini models and generation parameters', $json$
 {
-  "model": "gemini-3.5-flash",
+  "model": "gemini-3.5-flash-lite",
   "embeddingModel": "gemini-embedding-001",
   "temperature": 0.3,
   "maxOutputTokens": 8192,
@@ -364,7 +364,7 @@ Write all output in: {{outputLanguage}} (if "auto", use the main language of the
 The user message contains the transcript as lines of "[mm:ss] Speaker: text". Captions can contain recognition errors; infer the intended meaning.
 
 Produce:
-- summary: 3–6 sentences in markdown covering purpose, main discussion and outcome.
+- summary: 2–3 short, to-the-point sentences in markdown: what it was about and how it ended. Leave the details to keyPoints and do not repeat them.
 - keyPoints: 3–8 short bullet strings.
 - chapters: chronological sections, each with title, 1–2 sentence summary and startMs (milliseconds from the transcript timestamp where it begins).
 - keyQuestions: important questions raised, with the answer if one was given (otherwise null) and who asked (or null).

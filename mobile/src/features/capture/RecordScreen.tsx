@@ -304,6 +304,7 @@ export function RecordScreen() {
           placeholderTextColor={theme.colors.textMuted}
           selectionColor={theme.colors.primary}
           cursorColor={theme.colors.primary}
+          selectionHandleColor="transparent"
           maxLength={300}
           accessibilityLabel="Recording title"
           style={[styles.titleInput, theme.typography.callout, { color: theme.colors.text }]}

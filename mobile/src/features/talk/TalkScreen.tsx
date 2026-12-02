@@ -384,6 +384,7 @@ export function TalkScreen() {
               placeholderTextColor={theme.colors.textMuted}
               selectionColor={theme.colors.primary}
               cursorColor={theme.colors.primary}
+              selectionHandleColor="transparent"
               multiline
               maxLength={2000}
               accessibilityLabel="Your message"
