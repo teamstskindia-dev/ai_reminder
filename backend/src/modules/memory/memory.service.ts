@@ -200,6 +200,16 @@ export class MemoryService {
     return { summary: updated.summary };
   }
 
+  async updateKeyPoints(userId: string, id: string, keyPoints: string[]): Promise<{ keyPoints: string[] }> {
+    await this.requireConversation(userId, id);
+    const points = keyPoints.map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const updated = await this.prisma.meetingReport
+      .update({ where: { meetingId: id }, data: { keyPoints: points } })
+      .catch(() => null);
+    if (!updated) throw AppException.conflict('This conversation has no summary yet.');
+    return { keyPoints: points };
+  }
+
   async updateSegment(userId: string, id: string, seq: number, text: string): Promise<{ seq: number; text: string }> {
     await this.requireConversation(userId, id);
     const clean = text.replace(/\s+/g, ' ').trim();

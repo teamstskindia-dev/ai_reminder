@@ -38,6 +38,8 @@ function useInvalidateReminders() {
       qc.invalidateQueries({ queryKey: qk.reminders.all }),
       qc.invalidateQueries({ queryKey: qk.dashboard }),
       qc.invalidateQueries({ queryKey: qk.today }),
+      // A conversation's screen lists its reminders too.
+      qc.invalidateQueries({ queryKey: qk.captures.all }),
     ]);
 }
 

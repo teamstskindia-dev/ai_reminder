@@ -55,6 +55,16 @@ export class UpdateSummaryDto {
   summary: string;
 }
 
+export class UpdateKeyPointsDto {
+  /** The full list, in order (replaces the current points). Empty removes them all. */
+  @ApiProperty({ type: [String], maxItems: 15 })
+  @IsArray()
+  @ArrayMaxSize(15)
+  @IsString({ each: true })
+  @MaxLength(500, { each: true })
+  keyPoints: string[];
+}
+
 export class UpdateSegmentDto {
   @IsString()
   @IsNotBlank()
@@ -183,6 +193,10 @@ export class NameCorrection implements Contract.NameCorrection {
 
 export class SummaryUpdated {
   summary: string;
+}
+
+export class KeyPointsUpdated {
+  keyPoints: string[];
 }
 
 export class SegmentUpdated {

@@ -23,6 +23,7 @@ import {
   CreatePersonDto,
   DataExportStatus,
   FixNameDto,
+  KeyPointsUpdated,
   MemorySearch,
   MemorySearchQueryDto,
   MemoryTimeline,
@@ -34,6 +35,7 @@ import {
   SegmentUpdated,
   SummaryUpdated,
   TimelineQueryDto,
+  UpdateKeyPointsDto,
   UpdatePersonDto,
   UpdateSegmentDto,
   UpdateSummaryDto,
@@ -173,6 +175,18 @@ export class MemoryController {
     @Body() dto: UpdateSummaryDto,
   ) {
     return this.memory.updateSummary(userId, id, dto.summary);
+  }
+
+  @Patch('conversations/:id/key-points')
+  @ApiOperation({ summary: 'Fix the key points', description: 'Replaces the whole list; blank points are dropped.' })
+  @ApiDataResponse(KeyPointsUpdated)
+  @ApiErrors('NOT_FOUND', 'CONFLICT', 'VALIDATION_ERROR')
+  updateKeyPoints(
+    @CurrentUserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateKeyPointsDto,
+  ) {
+    return this.memory.updateKeyPoints(userId, id, dto.keyPoints);
   }
 
   @Patch('conversations/:id/transcript/:seq')

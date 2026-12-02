@@ -1,4 +1,4 @@
-import { Bell, Circle, EllipsisVertical, Mail, MessageSquare, Sparkles } from 'lucide-react-native';
+import { Bell, Circle, CircleCheck, EllipsisVertical, Mail, MessageSquare, Sparkles } from 'lucide-react-native';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -22,6 +22,7 @@ function ReminderRowBase({ reminder, onPress, onMenu, onDone, showDay = false }:
   const theme = useTheme();
   const subtitle = reminder.body || reminder.meetingTitle;
   const fromAi = reminder.source === 'ai';
+  const isDone = reminder.status === 'done';
 
   return (
     <Touchable
@@ -43,7 +44,12 @@ function ReminderRowBase({ reminder, onPress, onMenu, onDone, showDay = false }:
         ) : null}
       </View>
       <View style={styles.body}>
-        <Text variant="body" numberOfLines={2}>
+        <Text
+          variant="body"
+          tone={isDone ? 'secondary' : undefined}
+          numberOfLines={2}
+          style={isDone ? styles.doneTitle : undefined}
+        >
           {reminder.title}
         </Text>
         <View style={styles.meta}>
@@ -60,7 +66,11 @@ function ReminderRowBase({ reminder, onPress, onMenu, onDone, showDay = false }:
           </View>
         </View>
       </View>
-      {onDone ? (
+      {isDone ? (
+        <View accessible accessibilityLabel="Done" style={styles.more}>
+          <CircleCheck size={22} color={theme.colors.primary} />
+        </View>
+      ) : onDone ? (
         <Touchable
           accessibilityRole="button"
           accessibilityLabel={`Mark "${reminder.title}" done`}
@@ -116,6 +126,9 @@ const styles = StyleSheet.create({
   },
   flex: {
     flexShrink: 1,
+  },
+  doneTitle: {
+    textDecorationLine: 'line-through',
   },
   channels: {
     flexDirection: 'row',

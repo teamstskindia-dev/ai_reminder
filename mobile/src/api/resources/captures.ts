@@ -48,6 +48,11 @@ export function renameCapture(id: string, title: string): Promise<CaptureDetail>
   return api<CaptureDetail>(`/captures/${id}`, { method: 'PATCH', body: { title } });
 }
 
+/** "Your notes" on a recording; blank clears them. */
+export function updateCaptureNotes(id: string, notes: string): Promise<CaptureDetail> {
+  return api<CaptureDetail>(`/captures/${id}`, { method: 'PATCH', body: { notes } });
+}
+
 /** Link to a calendar meeting (copies its attendees, drafts a follow-up), or null for standalone. */
 export function linkCapture(id: string, linkedMeetingId: string | null): Promise<CaptureDetail> {
   return api<CaptureDetail>(`/captures/${id}`, { method: 'PATCH', body: { linkedMeetingId }, timeoutMs: 45_000 });

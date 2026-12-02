@@ -55,7 +55,7 @@ export const SETTINGS_DEFAULTS: SettingValue = {
     keywords: ['ai meeting assistant', 'meeting notes', 'google meet notetaker', 'action items', 'reminders'],
   },
   ai: {
-    model: 'gemini-3.5-flash',
+    model: 'gemini-3.5-flash-lite',
     embeddingModel: 'gemini-embedding-001',
     temperature: 0.3,
     maxOutputTokens: 8192,

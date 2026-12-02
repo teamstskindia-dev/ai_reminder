@@ -270,6 +270,8 @@ model Meeting {
   bookmarks       Json      @default("[]")
   /// Captures: when the user saved the review card.
   reviewedAt      DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  /// Captures: the user's own notes on the recording ("Your notes"), free text.
+  userNotes       String?   @map("user_notes")
   /// Captures: the calendar event this recording belongs to.
   linkedMeetingId String?   @map("linked_meeting_id") @db.Uuid
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)

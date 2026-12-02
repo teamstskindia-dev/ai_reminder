@@ -192,6 +192,7 @@ function AskContent() {
             placeholderTextColor={theme.colors.textMuted}
             selectionColor={theme.colors.primary}
             cursorColor={theme.colors.primary}
+            selectionHandleColor="transparent"
             multiline
             maxLength={1000}
             accessibilityLabel="Your question"
