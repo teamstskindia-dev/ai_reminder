@@ -60,6 +60,36 @@ export class AdminLoginDto {
   @IsString()
   @Length(1, PASSWORD.max)
   password: string;
+
+  /**
+   * For admins with two-factor sign-in (sent after `twoFactorRequired`): the 6-digit authenticator code, or one
+   * unused recovery code (`abcde-fghij`).
+   */
+  @ApiPropertyOptional({ description: '6 digits, or a recovery code like abcde-fghij' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\s*(\d{3}\s?\d{3}|[A-Za-z2-7]{5}[\s-]?[A-Za-z2-7]{5})\s*$/, {
+    message: 'code must be the 6-digit code from your authenticator app or a recovery code',
+  })
+  code?: string;
+}
+
+/** Turn two-factor sign-in on: the first code from the authenticator app, to prove it was set up. */
+export class AdminEnableTwoFactorDto {
+  @IsString()
+  @Matches(/^\s*\d{3}\s?\d{3}\s*$/, { message: 'code must be the 6-digit code from your authenticator app' })
+  code: string;
+}
+
+/** Turn two-factor sign-in off: needs the password and a current code. */
+export class AdminDisableTwoFactorDto {
+  @IsString()
+  @Length(1, PASSWORD.max)
+  password: string;
+
+  @IsString()
+  @Matches(/^\s*\d{3}\s?\d{3}\s*$/, { message: 'code must be the 6-digit code from your authenticator app' })
+  code: string;
 }
 
 export class AdminRefreshDto {
@@ -860,6 +890,11 @@ export class UpdateAdminDto {
   @MinLength(PASSWORD.min)
   @MaxLength(PASSWORD.max)
   password?: string;
+
+  /** Turn off the admin's two-factor sign-in (lost phone); they set it up again on next sign-in. */
+  @IsOptionalNonNull()
+  @IsBoolean()
+  resetTwoFactor?: boolean;
 }
 
 export class AuditLogsQueryDto extends PaginationQueryDto {

@@ -457,6 +457,12 @@ export interface AdminUser {
   avatarUrl: string | null;
   lastLoginAt: ISODate | null;
   createdAt: ISODate;
+  /** Two-factor sign-in (authenticator app) is on. */
+  twoFactorEnabled: boolean;
+  /** The panel requires two-factor sign-in: without it, only the profile (to set it up) can be used. */
+  twoFactorRequired: boolean;
+  /** Unused one-time recovery codes (0 when two-factor is off). */
+  recoveryCodesLeft: number;
 }
 
 export interface AdminUserListItem extends User {
@@ -482,7 +488,11 @@ export interface AdminMeetingListItem extends MeetingListItem {
   failureReason: string | null;
 }
 
-export type AdminMeetingDetail = MeetingDetail & { user: MeetingUserRef };
+export type AdminMeetingDetail = MeetingDetail & {
+  user: MeetingUserRef;
+  /** True for a viewer: the report, action items and description are left out (admin and above see them). */
+  contentHidden?: boolean;
+};
 
 export const QUEUE_NAMES = [
   'calendar-sync',

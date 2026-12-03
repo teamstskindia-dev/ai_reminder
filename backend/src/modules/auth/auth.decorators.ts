@@ -35,6 +35,14 @@ export const AdminAuth = (minRole: AdminRole = 'viewer') => {
   );
 };
 
+export const ALLOW_WITHOUT_TWO_FACTOR_META = 'remi:allow-without-2fa';
+
+/**
+ * Admin endpoint usable before two-factor sign-in is set up, when ADMIN_REQUIRE_2FA is on (sign out, own
+ * profile, setting up two-factor). Every other admin endpoint is refused until it is on.
+ */
+export const AllowWithoutTwoFactor = () => SetMetadata(ALLOW_WITHOUT_TWO_FACTOR_META, true);
+
 export const CurrentUserId = createParamDecorator((_data: unknown, ctx: ExecutionContext): string => {
   const req = ctx.switchToHttp().getRequest<AppRequest>();
   if (!req.user) throw AppException.unauthorized();

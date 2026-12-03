@@ -160,6 +160,44 @@ describe('EmailAuthService', () => {
     await expect(service.start(EMAIL)).rejects.toBeInstanceOf(RateLimitedError);
   });
 
+  it("does not let someone else's wrong guesses delete the owner's code", async () => {
+    const { service, lastCode, wrongCode } = setup();
+    await service.start(EMAIL, '10.0.0.1');
+    for (let i = 0; i < 5; i++) {
+      await expect(service.verify(EMAIL, wrongCode(), '66.6.6.6')).rejects.toBeInstanceOf(UnauthorizedError);
+    }
+    // The attacker's client is blocked, and keeps being blocked without touching the owner's code…
+    for (let i = 0; i < 20; i++) {
+      await expect(service.verify(EMAIL, wrongCode(), '66.6.6.6')).rejects.toThrow(/Too many wrong codes/);
+    }
+    // …so the owner still signs in.
+    await expect(service.verify(EMAIL, lastCode(), '10.0.0.1')).resolves.toMatchObject({ userId: 'user-1' });
+  });
+
+  it('deletes the code after 15 wrong guesses an hour from all clients together', async () => {
+    const { service, lastCode, wrongCode } = setup();
+    await service.start(EMAIL, '10.0.0.1');
+    for (const ip of ['1.1.1.1', '2.2.2.2', '3.3.3.3']) {
+      for (let i = 0; i < 5; i++) await expect(service.verify(EMAIL, wrongCode(), ip)).rejects.toBeDefined();
+    }
+    await expect(service.verify(EMAIL, lastCode(), '10.0.0.1')).rejects.toThrow(/Too many wrong codes/);
+  });
+
+  it("does not let one client use up another client's codes", async () => {
+    const { service } = setup();
+    for (let i = 0; i < 5; i++) await service.start(EMAIL, '66.6.6.6');
+    await expect(service.start(EMAIL, '66.6.6.6')).rejects.toBeInstanceOf(RateLimitedError);
+    await expect(service.start(EMAIL, '10.0.0.1')).resolves.toBeUndefined();
+  });
+
+  it('caps codes per address at 15 an hour across clients', async () => {
+    const { service } = setup();
+    for (const ip of ['1.1.1.1', '2.2.2.2', '3.3.3.3']) {
+      for (let i = 0; i < 5; i++) await service.start(EMAIL, ip);
+    }
+    await expect(service.start(EMAIL, '4.4.4.4')).rejects.toBeInstanceOf(RateLimitedError);
+  });
+
   it('still accepts a code stored in the previous { hash, attempts } format', async () => {
     const { service, redis, lastCode } = setup();
     await service.start(EMAIL);

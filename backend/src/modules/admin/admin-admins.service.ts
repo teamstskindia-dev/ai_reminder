@@ -4,7 +4,7 @@ import type { AdminUser } from '../../common/types/api.types';
 import type { AdminRow } from '../../infra/prisma/models';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { AdminsRepository } from '../auth/admins.repository';
-import { AdminAuthService, hashPassword, toAdminUser } from './admin-auth.service';
+import { AdminAuthService, hashPassword } from './admin-auth.service';
 import { CreateAdminDto, UpdateAdminDto } from './dto/admin.dto';
 
 /** Super-admin management of admin accounts, with last-super-admin and self-protection rules. */
@@ -17,7 +17,7 @@ export class AdminAdminsService {
   ) {}
 
   async list(): Promise<AdminUser[]> {
-    return (await this.admins.list()).map(toAdminUser);
+    return (await this.admins.list()).map((row) => this.auth.toUser(row));
   }
 
   async create(dto: CreateAdminDto): Promise<AdminUser> {
@@ -29,7 +29,7 @@ export class AdminAdminsService {
       role: dto.role,
       passwordHash: await hashPassword(dto.password),
     });
-    return toAdminUser(row);
+    return this.auth.toUser(row);
   }
 
   private async otherActiveSuperAdmins(excludeId: string): Promise<number> {
@@ -46,6 +46,9 @@ export class AdminAdminsService {
     }
     if (actor.id === id && (disabling || demoting))
       throw AppException.conflict('You cannot disable or demote yourself');
+    if (dto.resetTwoFactor && actor.id === id) {
+      throw AppException.conflict('Turn off your own two-factor sign-in from your profile');
+    }
     const row = await this.admins.update(id, {
       ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
       ...(dto.role !== undefined ? { role: dto.role } : {}),
@@ -56,7 +59,12 @@ export class AdminAdminsService {
     if (roleChanged || disabling || dto.password !== undefined) {
       await this.auth.revokeSessions(id, roleChanged ? 'role_change' : disabling ? 'disabled' : 'password_change');
     }
-    return toAdminUser(row);
+    if (dto.resetTwoFactor) {
+      // Lost phone: two-factor off and signed out everywhere; with ADMIN_REQUIRE_2FA they set it up again.
+      await this.auth.resetTwoFactor(id);
+      return this.auth.toUser((await this.admins.findById(id)) ?? row);
+    }
+    return this.auth.toUser(row);
   }
 
   async remove(actor: AdminRow, id: string): Promise<void> {

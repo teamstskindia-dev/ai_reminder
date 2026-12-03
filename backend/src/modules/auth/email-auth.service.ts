@@ -12,8 +12,18 @@ import { SettingsService } from '../content/settings.service';
 import { UsersRepository } from '../users/users.repository';
 
 const CODE_TTL_SECONDS = 10 * 60;
+const HOUR_SECONDS = 3600;
+/** Guesses one client may make against the current code. Going over blocks only that client. */
 const MAX_ATTEMPTS = 5;
+/**
+ * Guesses for one address per hour from all clients together. Going over deletes the code. It is not reset
+ * by a new code, so brute force stays at most 15 guesses an hour out of a million codes.
+ */
+const MAX_ATTEMPTS_PER_HOUR = 15;
+/** Codes one client may ask for per address per hour. */
 const MAX_CODES_PER_HOUR = 5;
+/** Codes per address per hour from all clients together (stops one person from using up another's codes). */
+const MAX_CODES_PER_HOUR_TOTAL = 15;
 
 /** The stored value is the code hash. Codes issued before attempts moved to their own key were `{ hash, attempts }`. */
 function storedHash(raw: string): string | null {
@@ -37,8 +47,12 @@ function maskEmail(email: string): string {
 
 /**
  * Passwordless email sign-in (user-flow §02 "Sign up with … email"): a 6-digit code, valid for 10 minutes,
- * single use, at most 5 attempts and 5 codes per address per hour. Only a hash is stored. Without SMTP
- * (development) the code is written to the API log instead of being emailed.
+ * single use. Only a hash is stored. Without SMTP (development) the code is written to the API log instead.
+ *
+ * Limits are per client address (IP) so that someone who only knows the email cannot lock its owner out:
+ * a client gets 5 guesses per code and 5 codes per hour; wrong guesses from one client never delete the
+ * code another client is waiting for. Overall caps per address (15 guesses and 15 codes an hour, from all
+ * clients) still bound brute force and email spam.
  *
  * Attempts are counted atomically *before* the comparison, so parallel guesses cannot get past the limit, and
  * a code is consumed by whichever request deletes it first, so it signs in exactly once.
@@ -59,25 +73,35 @@ export class EmailAuthService {
     return sha256(`${email}:${code}:${this.config.encryptionKey.toString('base64')}`);
   }
 
-  async start(rawEmail: string): Promise<void> {
+  async start(rawEmail: string, clientIp: string | null = null): Promise<void> {
     const email = normalizeEmail(rawEmail);
     const id = sha256(email);
+    const ip = sha256(clientIp ?? 'unknown');
+    const rateIpKey = RedisKeys.emailCodeRateIp(id, ip);
+    const sentByClient = await incrWithTtl(this.redis, rateIpKey, HOUR_SECONDS);
+    if (sentByClient > MAX_CODES_PER_HOUR) {
+      await this.redis.decr(rateIpKey);
+      throw AppException.rateLimited('Too many codes requested. Try again in an hour.', HOUR_SECONDS);
+    }
     const rateKey = RedisKeys.emailCodeRate(id);
-    const sent = await incrWithTtl(this.redis, rateKey, 3600);
-    if (sent > MAX_CODES_PER_HOUR) {
-      throw AppException.rateLimited('Too many codes requested. Try again in an hour.', 3600);
+    const sentTotal = await incrWithTtl(this.redis, rateKey, HOUR_SECONDS);
+    if (sentTotal > MAX_CODES_PER_HOUR_TOTAL) {
+      await this.redis.decr(rateKey);
+      await this.redis.decr(rateIpKey);
+      throw AppException.rateLimited('Too many codes requested. Try again in an hour.', HOUR_SECONDS);
     }
 
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const codeKey = RedisKeys.emailCode(id);
     await this.redis.set(codeKey, this.hash(email, code), 'EX', CODE_TTL_SECONDS);
-    // A new code gets a fresh set of attempts.
-    await this.redis.del(RedisKeys.emailCodeAttempts(id));
+    // The asking client gets a fresh set of guesses for the new code (the hourly total stays).
+    await this.redis.del(RedisKeys.emailCodeAttemptsIp(id, ip));
 
-    /** Nothing reached the user: forget the code and give the hourly allowance back. */
+    /** Nothing reached the user: forget the code and give the hourly allowances back. */
     const release = async () => {
       await this.redis.del(codeKey);
       await this.redis.decr(rateKey);
+      await this.redis.decr(rateIpKey);
     };
 
     const [notif, branding] = await Promise.all([this.settings.get('notifications'), this.settings.get('branding')]);
@@ -106,34 +130,42 @@ export class EmailAuthService {
   }
 
   /** Checks the code and returns the (possibly new) user. */
-  async verify(rawEmail: string, code: string): Promise<{ userId: string; isNewUser: boolean }> {
+  async verify(
+    rawEmail: string,
+    code: string,
+    clientIp: string | null = null,
+  ): Promise<{ userId: string; isNewUser: boolean }> {
     const email = normalizeEmail(rawEmail);
     const id = sha256(email);
+    const ip = sha256(clientIp ?? 'unknown');
     const key = RedisKeys.emailCode(id);
+    const attemptsIpKey = RedisKeys.emailCodeAttemptsIp(id, ip);
     const attemptsKey = RedisKeys.emailCodeAttempts(id);
+    const tooMany = () => AppException.unauthorized('Too many wrong codes. Ask for a new one.');
 
-    // Count first: only the first MAX_ATTEMPTS requests per code are ever compared, however many run in parallel.
-    const attempts = await incrWithTtl(this.redis, attemptsKey, CODE_TTL_SECONDS);
-    if (attempts > MAX_ATTEMPTS) {
+    // Count first, so parallel guesses cannot get past a limit. This client's own limit is checked before the
+    // address total is touched: a blocked client cannot keep raising the total and so delete the owner's code.
+    const attempts = await incrWithTtl(this.redis, attemptsIpKey, CODE_TTL_SECONDS);
+    if (attempts > MAX_ATTEMPTS) throw tooMany();
+    const attemptsTotal = await incrWithTtl(this.redis, attemptsKey, HOUR_SECONDS);
+    if (attemptsTotal > MAX_ATTEMPTS_PER_HOUR) {
       await this.redis.del(key);
-      throw AppException.unauthorized('Too many wrong codes. Ask for a new one.');
+      securityLog('email_code_locked', { attemptsTotal });
+      throw tooMany();
     }
     const raw = await this.redis.get(key);
     const hash = raw ? storedHash(raw) : null;
     if (!hash) throw AppException.unauthorized('This code has expired. Ask for a new one.');
     if (!safeEqual(hash, this.hash(email, code))) {
-      securityLog('email_code_failed', { attempts });
-      if (attempts >= MAX_ATTEMPTS) {
-        await this.redis.del(key);
-        throw AppException.unauthorized('Too many wrong codes. Ask for a new one.');
-      }
+      securityLog('email_code_failed', { attempts, attemptsTotal });
+      if (attempts >= MAX_ATTEMPTS) throw tooMany();
       throw AppException.unauthorized("That code isn't right. Check the email and try again.");
     }
     // Single use: only the request that actually deletes the code signs in.
     if ((await this.redis.del(key)) !== 1) {
       throw AppException.unauthorized('This code has already been used. Ask for a new one.');
     }
-    await this.redis.del(attemptsKey);
+    await this.redis.del(attemptsIpKey, attemptsKey);
 
     const now = new Date();
     const existing = await this.users.findByEmail(email);

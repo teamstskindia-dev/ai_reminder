@@ -4,6 +4,7 @@ import { sanitizeRequestId } from '../context/request-context';
 import { causeChain } from '../errors/app.exception';
 import { clientMessage, toAppException } from '../errors/error-mapper';
 import type { AppRequest } from '../http/request.types';
+import { logUrl } from '../logging/logger.config';
 
 export interface ApiErrorBody {
   success: false;
@@ -47,7 +48,7 @@ export function buildErrorResponse(
 /** Sends the error response and logs it at the right level (5xx error with cause chain, 401/404 debug, other 4xx warn). */
 export function sendError(error: unknown, req: AppRequest, res: Response): void {
   const { status, body, headers, exception } = buildErrorResponse(error, req);
-  const route = (req.route as { path?: string } | undefined)?.path ?? body.path;
+  const route = (req.route as { path?: string } | undefined)?.path ?? logUrl(body.path);
   const fields = {
     requestId: body.requestId,
     method: req.method,

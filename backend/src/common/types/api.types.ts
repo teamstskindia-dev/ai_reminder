@@ -1077,6 +1077,12 @@ export interface AdminUser {
   avatarUrl: string | null;
   lastLoginAt: ISODate | null;
   createdAt: ISODate;
+  /** Two-factor sign-in (authenticator app) is on. */
+  twoFactorEnabled: boolean;
+  /** The panel requires two-factor sign-in: without it, only setting it up is allowed. */
+  twoFactorRequired: boolean;
+  /** Unused one-time recovery codes (0 when two-factor is off). */
+  recoveryCodesLeft: number;
 }
 
 export interface AdminUserListItem extends User {

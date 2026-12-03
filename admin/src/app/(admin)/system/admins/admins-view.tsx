@@ -1,7 +1,7 @@
 'use client';
 
 import type { ColumnDef } from '@tanstack/react-table';
-import { Ban, CheckCircle2, KeyRound, Lock, MoreHorizontal, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { Ban, CheckCircle2, KeyRound, Lock, MoreHorizontal, ShieldCheck, ShieldOff, Trash2, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { z } from 'zod';
@@ -155,7 +155,7 @@ function ResetPasswordDialog({ admin, onOpenChange }: { admin: AdminUser | null;
   );
 }
 
-type PendingAction = { type: 'status' | 'delete'; admin: AdminUser } | null;
+type PendingAction = { type: 'status' | 'delete' | 'reset2fa'; admin: AdminUser } | null;
 
 function RowActions({
   admin,
@@ -200,6 +200,12 @@ function RowActions({
         </DropdownMenuSub>
         <DropdownMenuItem onSelect={() => onResetPassword(admin)}>
           <KeyRound /> Reset password
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={isSelf || !admin.twoFactorEnabled}
+          onSelect={() => onAction({ type: 'reset2fa', admin })}
+        >
+          <ShieldOff /> Reset two-factor
         </DropdownMenuItem>
         <DropdownMenuItem disabled={isSelf} onSelect={() => onAction({ type: 'status', admin })}>
           {admin.status === 'active' ? <Ban /> : <CheckCircle2 />}
@@ -270,6 +276,20 @@ export function AdminsView() {
       accessorKey: 'status',
       header: 'Status',
       cell: ({ row }) => <StatusBadge status={row.original.status} />,
+    },
+    {
+      accessorKey: 'twoFactorEnabled',
+      header: 'Two-factor',
+      cell: ({ row }) =>
+        row.original.twoFactorEnabled ? (
+          <Badge variant="secondary">
+            <ShieldCheck /> On
+          </Badge>
+        ) : (
+          <Badge variant="outline" className="text-muted-foreground">
+            Off
+          </Badge>
+        ),
     },
     {
       accessorKey: 'lastLoginAt',
@@ -360,6 +380,19 @@ export function AdminsView() {
         onConfirm={async () => {
           if (!target) return;
           await remove.mutateAsync(target.id);
+          setPending(null);
+        }}
+      />
+      <ConfirmDialog
+        open={pending?.type === 'reset2fa'}
+        onOpenChange={(open) => !open && setPending(null)}
+        title={`Reset two-factor sign-in for ${target?.name ?? 'this admin'}?`}
+        description="Use this when they lost their phone. Two-factor sign-in is turned off and they are signed out everywhere; they can sign in with their password and set it up again."
+        confirmLabel="Reset two-factor"
+        destructive
+        onConfirm={async () => {
+          if (!target) return;
+          await update.mutateAsync({ id: target.id, resetTwoFactor: true });
           setPending(null);
         }}
       />

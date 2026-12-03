@@ -83,13 +83,14 @@ export class AuthController {
   @ApiOperation({
     summary: 'Email sign-in, step 1: send a 6-digit code',
     description:
-      'Emails a code valid for 10 minutes (at most 5 codes per address per hour). Works for new and existing ' +
+      'Emails a code valid for 10 minutes (at most 5 codes per address per hour from one client, 15 from all ' +
+      'clients). Works for new and existing ' +
       'accounts. In development without SMTP the code is printed in the API log.',
   })
   @ApiNoContentResponse({ description: 'Code sent.' })
   @ApiErrors('RATE_LIMITED', 'UPSTREAM_ERROR')
-  async emailStart(@Body() dto: EmailStartDto): Promise<void> {
-    await this.emailAuth.start(dto.email);
+  async emailStart(@Body() dto: EmailStartDto, @Req() req: AppRequest): Promise<void> {
+    await this.emailAuth.start(dto.email, clientContext(req).ip);
   }
 
   @Post('email/verify')
@@ -98,7 +99,8 @@ export class AuthController {
     summary: 'Email sign-in, step 2: verify the code',
     description:
       'Returns tokens like `POST /auth/exchange`. Creates the account on first sign-in (unless sign-ups are ' +
-      'paused). A code is single use; 5 wrong attempts invalidate it.',
+      'paused). A code is single use. A client gets 5 guesses per code (more are refused for that client only); ' +
+      '15 wrong guesses for an address within an hour, from all clients, invalidate the code.',
   })
   @ApiDataResponse(SignInResult)
   @ApiErrors('UNAUTHORIZED', 'FORBIDDEN')

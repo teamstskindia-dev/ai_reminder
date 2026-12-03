@@ -103,3 +103,37 @@ button disabled raha, aur developer page poora load nahi ho raha tha (list grey 
    Phir Notion card par **Choose default project** → Remi tasks.
 7. Test: kisi to-do par long-press → **Send to Notion**; Talk mein "save this summary to Notion…"; Notion mein Status
    Done karo → ~15 min mein app mein bhi done.
+
+---
+
+## Security fixes (3 Dec 2026) — sirf ye kaam baaki hain (aapke haath ke)
+
+Code ka saara kaam ho gaya (commit abhi nahi kiya). Verify ho chuka: backend 733 tests pass, admin 2FA ka end-to-end
+test asli API par 16/16 pass, admin + web production build pass (Next.js 16.5.0), mobile Android bundle ban gaya.
+
+### Deploy (isi order mein)
+1. ⏳ **PENDING (abhi nahi kiya, baad mein karna hai) — Cloudflare → Authenticated Origin Pulls ON** (deploy se
+   PEHLE): dash.cloudflare.com → `leogix.io` zone →
+   **SSL/TLS** → **Origin Server** → **Authenticated Origin Pulls** → On. Yeh ON karna safe hai (Cloudflare bas apna
+   certificate bhejne lagta hai); naya Caddyfile us certificate ke bina har request rok dega.
+2. **Branch merge karo** → CI image banata hai → Watchtower ~2 min mein api/worker/bot update karta hai → api start par
+   3 nayi migrations apne aap lagti hain (`capture_user_notes`, `admin_two_factor`, `admin_recovery_codes`).
+   Check: server par `docker compose logs api | grep -i migration`.
+3. **Server par files copy karo** (`/opt/remi`, ye CI nahi bhejta): `backend/deploy/docker-compose.prod.yml` →
+   `/opt/remi/docker-compose.yml`, `backend/deploy/edge/Caddyfile` aur `backend/deploy/edge/cloudflare-origin-pull-ca.pem`
+   → `/opt/remi/edge/`. Phir `cd /opt/remi && docker compose up -d edge api`.
+4. Check: `curl -I https://api.leogix.io/api/v1/health` → 200. Server ke IP:8444 par seedha request ab TLS par hi
+   ruk jani chahiye.
+5. **Admin 2FA:** production mein ON hai (default). Deploy ke baad sabse pehle khud login karo → Profile → QR scan →
+   code daal ke ON karo → **10 recovery codes download karke safe rakho**. Baaki admins ko bhi yahi karna hoga.
+
+### Phone ke saath (jab phone connect ho)
+6. `remi-debug.apk` phone ke Download folder se delete karna.
+7. Naya APK (expo-clipboard wala) install: Developer options → "Install via USB" ON, phir PC se install.
+
+### Jaan-boojh ke chhode (wajah ke saath)
+- Email sign-in par CAPTCHA nahi lagaya: Cloudflare Turnstile ka account/keys chahiye. Abhi 3+ IPs wala attacker hi
+  kisi ka code mita sakta hai, aur brute force 15 guesses/ghanta tak simit hai.
+- Upload memory budget (512 MB) har API process ka alag hai — yeh sahi hai, kyunki memory bhi har process ki alag hoti hai.
+- Bache `npm audit` moderate: backend/mobile mein dev tools (ESLint/Expo CLI), web mein `@tailwindcss/typography` (sirf
+  CSS build ke waqt). Inka "fix" purane versions par downgrade hai, isliye nahi kiya. High/critical sab jagah 0.

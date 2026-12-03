@@ -20,11 +20,37 @@ export class AdminUser implements Contract.AdminUser {
   avatarUrl: string | null;
   @ApiDateTime() lastLoginAt: string | null;
   @ApiDateTime() createdAt: string;
+  /** Two-factor sign-in (authenticator app) is on. */
+  twoFactorEnabled: boolean;
+  /** The panel requires two-factor sign-in: without it, only setting it up is allowed. */
+  twoFactorRequired: boolean;
+  /** Unused one-time recovery codes (0 when two-factor is off). */
+  @ApiInteger({ minimum: 0 }) recoveryCodesLeft: number;
 }
 
+/**
+ * Signed in (`admin` and `tokens`), or, for an admin with two-factor sign-in whose request had no code,
+ * `twoFactorRequired: true` and nothing else: send the same request again with `code`.
+ */
 export class AdminSignInResult {
+  @ApiProperty({ type: () => AdminUser, required: false }) admin?: AdminUser;
+  @ApiProperty({ type: () => AuthTokens, required: false }) tokens?: AuthTokens;
+  @ApiProperty({ required: false }) twoFactorRequired?: true;
+}
+
+/** Two-factor turned on (or codes regenerated): the recovery codes are shown only in this response. */
+export class AdminRecoveryCodes {
   admin: AdminUser;
-  tokens: AuthTokens;
+  /** One-time codes (`abcde-fghij`) for signing in without the phone. */
+  recoveryCodes: string[];
+}
+
+/** A pending two-factor setup: add `secret` (or scan `otpauthUrl` as a QR code) in an authenticator app. */
+export class AdminTwoFactorSetup {
+  /** Base32 secret to type into the authenticator app. */
+  secret: string;
+  /** `otpauth://` link with the secret (what a QR code would encode). */
+  otpauthUrl: string;
 }
 
 export class AdminTokensResult {
@@ -65,6 +91,8 @@ export class AdminMeetingListItem extends MeetingListItem implements Contract.Ad
 
 export class AdminMeetingDetail extends MeetingDetail {
   user: AdminMeetingOwner;
+  /** True for a viewer: report, action items and description are left out (admin and above see them). */
+  contentHidden: boolean;
 }
 
 // ---------- dashboard / system ----------

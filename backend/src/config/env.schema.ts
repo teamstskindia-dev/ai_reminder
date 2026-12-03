@@ -55,6 +55,11 @@ export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     PORT: int(4000, 1, 65535),
+    /**
+     * Address the API listens on. Default: 127.0.0.1 in development (only this computer; the phone reaches it
+     * through `adb reverse`), 0.0.0.0 otherwise. Containers set 0.0.0.0 (their port mapping decides exposure).
+     */
+    HOST: optionalString,
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 
     API_PUBLIC_URL: z.url().default('http://localhost:4000'),
@@ -131,6 +136,14 @@ export const envSchema = z
     ADMIN_SEED_EMAIL: optionalString,
     ADMIN_SEED_PASSWORD: optionalString,
     ADMIN_SEED_NAME: z.string().default('Super Admin'),
+    /**
+     * Admins must turn on two-factor sign-in before using the admin panel (they can still sign in and set it
+     * up). Default: on in production, off otherwise.
+     */
+    ADMIN_REQUIRE_2FA: z
+      .enum(['true', 'false', ''])
+      .optional()
+      .transform((v) => (v === '' ? undefined : v)),
 
     WEB_REVALIDATE_URL: optionalString,
     WEB_REVALIDATE_SECRET: optionalString,
