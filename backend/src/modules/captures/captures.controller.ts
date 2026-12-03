@@ -20,6 +20,7 @@ import { Throttle } from '@nestjs/throttler';
 import { memoryStorage } from 'multer';
 import { ThrottleByUser } from '../../common/decorators/metadata.decorators';
 import { MB } from '../../common/files/file-validation';
+import { UploadSlotsInterceptor } from '../../common/interceptors/upload-slots.interceptor';
 import { ApiDataResponse, ApiErrors } from '../../common/swagger/api-docs.decorators';
 import { CurrentUserId, UserAuth } from '../auth/auth.decorators';
 import {
@@ -90,6 +91,7 @@ export class CapturesController {
   @ApiDataResponse(CapturePartResult)
   @ApiErrors('NOT_FOUND', 'CONFLICT', 'PAYLOAD_TOO_LARGE', 'UNSUPPORTED_MEDIA_TYPE')
   @UseInterceptors(
+    UploadSlotsInterceptor(MAX_PART_BYTES),
     FileInterceptor('file', {
       storage: memoryStorage(),
       limits: { fileSize: MAX_PART_BYTES, files: 1, fields: 2, parts: 3 },

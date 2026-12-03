@@ -25,11 +25,18 @@ export const RedisKeys = {
   googlePkce: (nonce: string) => `oauth-pkce:${nonce}`,
   /** Keyed by sha256(email) so addresses never appear in key names. */
   emailCode: (emailHash: string) => `email-code:${emailHash}`,
+  /** Codes sent to an address this hour, from any client. */
   emailCodeRate: (emailHash: string) => `email-code-rate:${emailHash}`,
-  /** Verification attempts against the current code (atomic counter, reset when a new code is sent). */
+  /** Codes sent to an address this hour, asked for from one client address. */
+  emailCodeRateIp: (emailHash: string, ipHash: string) => `email-code-rate:${emailHash}:${ipHash}`,
+  /** Wrong-or-right guesses for an address this hour, from any client (not reset by a new code). */
   emailCodeAttempts: (emailHash: string) => `email-code-attempts:${emailHash}`,
+  /** Guesses against the current code from one client address (reset when that client asks for a new code). */
+  emailCodeAttemptsIp: (emailHash: string, ipHash: string) => `email-code-attempts:${emailHash}:${ipHash}`,
   /** Unix seconds: user access tokens issued at or before this are rejected (suspension, deletion). */
   userBlockedAt: (userId: string) => `user-blocked-at:${userId}`,
+  /** A two-factor code (time step) an admin already used: a code signs in once, even within its 30 s window. */
+  adminTotpUsed: (adminId: string, step: number) => `admin-totp-used:${adminId}:${step}`,
   loginFail: (kind: 'ip' | 'email', id: string) => `login-fail:${kind}:${id}`,
   loginLock: (kind: 'ip' | 'email', id: string) => `login-lock:${kind}:${id}`,
   botLeave: (meetingId: string) => `bot-leave:${meetingId}`,

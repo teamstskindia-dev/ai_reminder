@@ -229,7 +229,7 @@ export class AdminSystemController {
   @AdminAuth('super_admin')
   @Audited('admin.update', 'admins')
   @ApiOperation({
-    summary: 'Update an admin (name, role, status, password)',
+    summary: 'Update an admin (name, role, status, password, or reset their two-factor sign-in)',
     description: 'You cannot demote or disable yourself or the last active super admin (`CONFLICT`).',
   })
   @ApiDataResponse(AdminUser)

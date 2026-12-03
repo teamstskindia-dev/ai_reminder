@@ -6,7 +6,8 @@ import type { AppRequest } from '../../common/http/request.types';
 import type { AdminRole } from '../../common/types/api.types';
 import { AdminsRepository } from './admins.repository';
 import { COOKIES, extractAccessToken } from './auth-cookies.service';
-import { AUTH_META, AuthRequirement, hasRole } from './auth.decorators';
+import { AppConfig } from '../../config/app-config';
+import { ALLOW_WITHOUT_TWO_FACTOR_META, AUTH_META, AuthRequirement, hasRole } from './auth.decorators';
 import { TokenService } from './token.service';
 import { UserAccessBlocklist } from './user-access-blocklist';
 
@@ -21,6 +22,7 @@ export class AuthGuard implements CanActivate {
     private readonly tokens: TokenService,
     private readonly admins: AdminsRepository,
     private readonly blocklist: UserAccessBlocklist,
+    private readonly config: AppConfig,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -54,6 +56,15 @@ export class AuthGuard implements CanActivate {
     if (!admin || admin.status !== 'active') throw AppException.unauthorized('Admin account is not active');
     if (!hasRole(admin.role as AdminRole, requirement.minRole)) {
       throw AppException.forbidden(`This action requires the ${requirement.minRole} role`);
+    }
+    if (this.config.adminRequireTwoFactor && !admin.totpEnabledAt) {
+      const allowed = this.reflector.getAllAndOverride<boolean | undefined>(ALLOW_WITHOUT_TWO_FACTOR_META, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      if (!allowed) {
+        throw AppException.forbidden('Turn on two-factor sign-in in your profile to use the admin panel.');
+      }
     }
     req.admin = admin;
     RequestContext.set({ adminId: admin.id });

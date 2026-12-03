@@ -7,6 +7,7 @@ import { Paginated } from '../../common/pagination/pagination';
 import type {
   AdminDashboardStats,
   AdminMeetingListItem,
+  AdminRole,
   AdminUserDetail,
   AdminUserListItem,
   MeetingDetail,
@@ -15,6 +16,7 @@ import { Prisma } from '../../infra/prisma/models';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { removeJob } from '../../infra/queue/job-utils';
 import { JobId, QUEUE } from '../../infra/queue/queue.constants';
+import { hasRole } from '../auth/auth.decorators';
 import { RefreshSessionService } from '../auth/refresh-session.service';
 import { UserAccessBlocklist } from '../auth/user-access-blocklist';
 import { toDevice } from '../devices/devices.repository';
@@ -163,26 +165,53 @@ export class AdminUsersService {
       q.limit,
     );
     return Paginated.of(
-      rows.map((r) => ({
-        ...toMeetingListItem(r),
-        user: { id: r.user.id, email: r.user.email, name: r.user.name },
-        failureReason: r.failureReason,
-      })),
+      rows.map((r) => {
+        const item = toMeetingListItem(r);
+        return {
+          ...item,
+          // The list shows scores only: what was said (summary preview, topics) stays out of it, so browsing
+          // the list never reveals a user's conversations (the detail is role-gated and audited).
+          report: item.report ? { ...item.report, summaryPreview: '', topics: [] } : null,
+          user: { id: r.user.id, email: r.user.email, name: r.user.name },
+          failureReason: r.failureReason,
+        };
+      }),
       total,
       q.page,
       q.limit,
     );
   }
 
+  /**
+   * A meeting for the admin panel. Its content (summary, report, action items, description) is what the user
+   * said, so like the transcript it is shown only to admin and above, and every such view is written to the
+   * audit log first (fails closed). A viewer gets the metadata with `contentHidden: true`.
+   */
   async meetingDetail(
     id: string,
-  ): Promise<MeetingDetail & { user: { id: string; email: string; name: string | null } }> {
+    access: { adminId: string; role: AdminRole; ip: string | null; userAgent: string | null },
+  ): Promise<MeetingDetail & { user: { id: string; email: string; name: string | null }; contentHidden: boolean }> {
     const row = await this.meetings.findDetail(id);
     const user = await this.prisma.user.findUnique({
       where: { id: row.userId },
       select: { id: true, email: true, name: true },
     });
-    return { ...toMeetingDetail(row), user: user ?? { id: row.userId, email: '', name: null } };
+    const owner = user ?? { id: row.userId, email: '', name: null };
+    const detail = toMeetingDetail(row);
+    if (!hasRole(access.role, 'admin')) {
+      return { ...detail, description: null, report: null, actionItems: [], user: owner, contentHidden: true };
+    }
+    await this.audit.recordOrThrow({
+      adminId: access.adminId,
+      action: 'meeting.content_view',
+      entity: 'meetings',
+      entityId: id,
+      changes: { userId: row.userId, source: row.source },
+      ip: access.ip,
+      userAgent: access.userAgent,
+    });
+    securityLog('admin_meeting_content_view', { adminId: access.adminId, meetingId: id, userId: row.userId });
+    return { ...detail, user: owner, contentHidden: false };
   }
 
   /**

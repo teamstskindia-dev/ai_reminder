@@ -18,6 +18,7 @@ import { Throttle } from '@nestjs/throttler';
 import { memoryStorage } from 'multer';
 import { ThrottleByUser } from '../../common/decorators/metadata.decorators';
 import { MAX_AUDIO_BYTES } from '../../common/files/file-validation';
+import { UploadSlotsInterceptor } from '../../common/interceptors/upload-slots.interceptor';
 import { ApiDataResponse, ApiErrors, ApiPaginatedResponse } from '../../common/swagger/api-docs.decorators';
 import { QueuedResult } from '../../common/swagger/common-results.dto';
 import { CurrentUserId, UserAuth } from '../auth/auth.decorators';
@@ -71,6 +72,7 @@ export class MeetingsController {
   @ApiDataResponse(MeetingDetail, { status: 201 })
   @ApiErrors('FORBIDDEN', 'PAYLOAD_TOO_LARGE', 'UNSUPPORTED_MEDIA_TYPE')
   @UseInterceptors(
+    UploadSlotsInterceptor(MAX_AUDIO_BYTES),
     FileInterceptor('file', {
       storage: memoryStorage(),
       limits: { fileSize: MAX_AUDIO_BYTES, files: 1, fields: 5, fieldSize: 16 * 1024, parts: 8 },

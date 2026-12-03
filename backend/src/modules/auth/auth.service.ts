@@ -41,7 +41,7 @@ export class AuthService {
     code: string,
     ctx: ClientContext,
   ): Promise<{ user: User; tokens: AuthTokens; isNewUser: boolean }> {
-    const { userId, isNewUser } = await this.emailAuth.verify(email, code);
+    const { userId, isNewUser } = await this.emailAuth.verify(email, code, ctx.ip);
     const row = await this.users.getById(userId);
     const tokens = await this.issue(userId, ctx);
     return { user: toUser(row), tokens, isNewUser };
