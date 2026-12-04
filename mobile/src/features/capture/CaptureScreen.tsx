@@ -45,7 +45,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { ListGroup } from '@/components/ui/ListRow';
 import { PromptDialog } from '@/components/ui/PromptDialog';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { SkeletonCard } from '@/components/ui/Skeleton';
+import { SkeletonCard, SkeletonLines } from '@/components/ui/Skeleton';
 import { EmptyState, ErrorState } from '@/components/ui/StateViews';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
@@ -716,7 +716,7 @@ export function CaptureScreen({ id }: { id: string }) {
                 <Card>
                   <View style={styles.cardBody}>
                     {transcript.isPending ? (
-                      <ActivityIndicator color={theme.colors.primary} />
+                      <SkeletonLines lines={5} />
                     ) : (
                       <>
                         <Text variant="caption" tone="muted">

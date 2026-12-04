@@ -20,6 +20,11 @@ export class AppConfig {
     return this.env.PORT;
   }
 
+  /** Listen address: loopback only in development unless HOST says otherwise (see env.schema). */
+  get host(): string {
+    return this.env.HOST ?? (this.env.NODE_ENV === 'development' ? '127.0.0.1' : '0.0.0.0');
+  }
+
   get swaggerEnabled(): boolean {
     const flag = this.env.SWAGGER_ENABLED;
     return flag === undefined ? !this.isProduction : flag === 'true';
@@ -126,6 +131,12 @@ export class AppConfig {
 
   get revalidate() {
     return { url: this.env.WEB_REVALIDATE_URL, secret: this.env.WEB_REVALIDATE_SECRET };
+  }
+
+  /** Admins must set up two-factor sign-in before using the panel (ADMIN_REQUIRE_2FA; default on in production). */
+  get adminRequireTwoFactor(): boolean {
+    const flag = this.env.ADMIN_REQUIRE_2FA;
+    return flag === undefined ? this.isProduction : flag === 'true';
   }
 
   get adminSeed() {

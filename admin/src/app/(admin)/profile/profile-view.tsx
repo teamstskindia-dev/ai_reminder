@@ -22,6 +22,8 @@ import { formatDateTime, formatRelative } from '@/lib/utils';
 
 import { PasswordField } from '@/components/system/password-field';
 
+import { TwoFactorSection } from './two-factor-section';
+
 const profileSchema = z.object({
   name: requiredString('Name').max(120),
   avatarUrl: nullableImageUrl,
@@ -133,7 +135,7 @@ export function ProfileView() {
     <>
       <PageHeader
         title="Your profile"
-        description="Update your name, avatar and password."
+        description="Update your name, avatar, password and two-factor sign-in."
         meta={
           <>
             <Badge variant="secondary">{ROLE_LABELS[admin.role]}</Badge>
@@ -166,6 +168,7 @@ export function ProfileView() {
             </div>
           </dl>
         </FormSection>
+        <TwoFactorSection admin={admin} />
         <ProfileForm key={`${admin.name}|${admin.avatarUrl ?? ''}`} admin={admin} />
         <PasswordForm />
       </div>

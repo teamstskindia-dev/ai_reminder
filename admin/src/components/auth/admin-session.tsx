@@ -1,8 +1,8 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
 
 import { authApi, useMeQuery } from '@/lib/api/auth';
 import { isApiError, type ApiError } from '@/lib/api/errors';
@@ -29,6 +29,8 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const admin = query.data ?? null;
   const { refetch } = query;
+  /** The panel requires two-factor sign-in and this admin has not set it up: only the profile is usable. */
+  const mustSetUpTwoFactor = Boolean(admin?.twoFactorRequired && !admin.twoFactorEnabled);
 
   const logout = useCallback(async () => {
     try {
@@ -56,7 +58,34 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
     [admin, query.isPending, query.error, refetch, logout],
   );
 
-  return <AdminSessionContext.Provider value={value}>{children}</AdminSessionContext.Provider>;
+  return (
+    <AdminSessionContext.Provider value={value}>
+      {mustSetUpTwoFactor ? (
+        // Rendered only for a signed-in admin (never while prerendering), inside Suspense as usePathname requires.
+        <Suspense fallback={null}>
+          <TwoFactorSetupGate>{children}</TwoFactorSetupGate>
+        </Suspense>
+      ) : (
+        children
+      )}
+    </AdminSessionContext.Provider>
+  );
+}
+
+/**
+ * Two-factor sign-in is required and not set up yet: every page except the profile (where it is set up) would
+ * only get 403s from the API, so it is not rendered and the admin is sent to the profile.
+ */
+function TwoFactorSetupGate({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const blocked = pathname !== '/profile';
+
+  useEffect(() => {
+    if (blocked) router.replace('/profile');
+  }, [blocked, router]);
+
+  return blocked ? null : <>{children}</>;
 }
 
 export function useAdminSession(): AdminSessionValue {

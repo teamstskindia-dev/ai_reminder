@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { CalendarPlus, History, Plus, Search, SearchX } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 
 import { useMeetingsInfinite, useToggleAutoJoin } from '@/api/hooks/meetings';
 import { flattenPages } from '@/api/hooks/pagination';
@@ -9,7 +9,7 @@ import type { MeetingListItem } from '@/api/types';
 import { TabHeader } from '@/components/layout/TabHeader';
 import { IconButton } from '@/components/ui/IconButton';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { SkeletonList } from '@/components/ui/Skeleton';
+import { SkeletonFooter, SkeletonList } from '@/components/ui/Skeleton';
 import { EmptyState, ErrorState } from '@/components/ui/StateViews';
 import { TextField } from '@/components/ui/TextField';
 import { useTabLabel } from '@/features/navigation/tabs';
@@ -91,7 +91,7 @@ export function MeetingsScreen() {
         ItemSeparatorComponent={Separator}
         ListEmptyComponent={renderEmpty()}
         ListFooterComponent={
-          query.isFetchingNextPage ? <ActivityIndicator color={theme.colors.primary} style={styles.footer} /> : undefined
+          query.isFetchingNextPage ? <SkeletonFooter /> : undefined
         }
         onEndReached={() => {
           if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
@@ -123,8 +123,5 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: 12,
-  },
-  footer: {
-    marginVertical: 16,
   },
 });

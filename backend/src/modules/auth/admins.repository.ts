@@ -32,6 +32,18 @@ export class AdminsRepository {
     return this.prisma.admin.update({ where: { id }, data });
   }
 
+  /**
+   * Removes one recovery code hash if the admin has it. Atomic (one statement), so a code signs in only once even
+   * when two requests race. Returns whether it was there.
+   */
+  async consumeRecoveryHash(id: string, codeHash: string): Promise<boolean> {
+    const removed = await this.prisma.$executeRaw`
+      update public.admins
+         set totp_recovery_hashes = array_remove(totp_recovery_hashes, ${codeHash})
+       where id = ${id}::uuid and ${codeHash} = any(totp_recovery_hashes)`;
+    return removed === 1;
+  }
+
   async delete(id: string): Promise<void> {
     await this.prisma.admin.delete({ where: { id } });
   }

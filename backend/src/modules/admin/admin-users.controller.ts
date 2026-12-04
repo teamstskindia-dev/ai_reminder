@@ -17,6 +17,7 @@ import { ApiDataResponse, ApiErrors, ApiPaginatedResponse } from '../../common/s
 import { QueuedResult } from '../../common/swagger/common-results.dto';
 import type { AppRequest } from '../../common/http/request.types';
 import { clientContext } from '../../common/http/request.types';
+import type { AdminRole } from '../../common/types/api.types';
 import type { AdminRow } from '../../infra/prisma/models';
 import { AdminAuth, CurrentAdmin } from '../auth/auth.decorators';
 import { TranscriptSegment } from '../meetings/dto/meetings.responses.dto';
@@ -97,11 +98,17 @@ export class AdminUsersController {
   }
 
   @Get('meetings/:id')
-  @ApiOperation({ summary: 'Get any meeting with its report and owner' })
+  @ApiOperation({
+    summary: 'Get any meeting with its owner (and, for admin and above, its report)',
+    description:
+      'The report, action items and description are what the user said: they are returned to admin and above ' +
+      'only, and each such view is recorded in the audit log (`meeting.content_view`; no row, no content). ' +
+      'A viewer gets the meeting without them and `contentHidden: true`.',
+  })
   @ApiDataResponse(AdminMeetingDetail)
   @ApiErrors('NOT_FOUND')
-  meeting(@Param('id', ParseUUIDPipe) id: string) {
-    return this.service.meetingDetail(id);
+  meeting(@Param('id', ParseUUIDPipe) id: string, @CurrentAdmin() admin: AdminRow, @Req() req: AppRequest) {
+    return this.service.meetingDetail(id, { adminId: admin.id, role: admin.role as AdminRole, ...clientContext(req) });
   }
 
   /**

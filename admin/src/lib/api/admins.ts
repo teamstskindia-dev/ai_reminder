@@ -19,6 +19,8 @@ export interface UpdateAdminInput {
   role?: AdminRole;
   status?: AdminStatus;
   password?: string;
+  /** Turn off their two-factor sign-in (lost phone) and sign them out everywhere. */
+  resetTwoFactor?: boolean;
 }
 
 export const adminsApi = {
@@ -48,7 +50,8 @@ export function useUpdateAdmin() {
   return useApiMutation({
     mutationFn: ({ id, ...body }: UpdateAdminInput & { id: string }) => adminsApi.update(id, body),
     invalidate: [queryKeys.admins.all],
-    success: (_a, vars) => (vars.password ? 'Password reset' : 'Admin updated'),
+    success: (_a, vars) =>
+      vars.resetTwoFactor ? 'Two-factor sign-in reset' : vars.password ? 'Password reset' : 'Admin updated',
   });
 }
 

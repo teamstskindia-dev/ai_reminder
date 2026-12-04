@@ -18,7 +18,8 @@ export interface AuditMeta {
 export const Audited = (action: string, entity: string) =>
   SetMetadata(AUDIT_META, { action, entity } satisfies AuditMeta);
 
-const SECRET_FIELDS = /pass(word)?|secret|token|hash/i;
+/** Keys never stored in the audit log (a two-factor `code` included, even though each one works only once). */
+const SECRET_FIELDS = /pass(word)?|secret|token|hash|^code$/i;
 
 /** Request body as stored in `audit_logs.changes`: secrets removed, long strings summarised. */
 export function auditChanges(body: unknown, depth = 0): unknown {

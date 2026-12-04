@@ -321,7 +321,9 @@ export function HomeScreen() {
 
             <View style={styles.section}>
               <SectionHeader title="Recent reports" actionLabel="See all" onAction={() => router.push('/meetings?scope=past')} />
-              {data?.recentReports.length ? (
+              {dashboard.isPending ? (
+                <SkeletonCard lines={2} />
+              ) : data?.recentReports.length ? (
                 data.recentReports.map((meeting) => <MeetingCard key={meeting.id} meeting={meeting} />)
               ) : (
                 <Card muted>
@@ -332,7 +334,12 @@ export function HomeScreen() {
 
             <View style={styles.section}>
               <SectionHeader title={pick(lang, 'This week', 'Is hafte')} />
-              {data ? (
+              {dashboard.isPending ? (
+                <View style={styles.grid}>
+                  <Skeleton height={86} radius={14} style={styles.statSkeleton} />
+                  <Skeleton height={86} radius={14} style={styles.statSkeleton} />
+                </View>
+              ) : data ? (
                 <View style={styles.grid}>
                   <StatTile icon={Video} label="Meetings this week" value={String(data.stats.meetingsThisWeek)} onPress={() => router.push('/meetings')} />
                   <StatTile icon={Clock} label="Hours in meetings" value={`${data.stats.hoursThisWeek}h`} tint={theme.colors.accentText} />
@@ -431,6 +438,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 12,
+  },
+  statSkeleton: {
+    flex: 1,
+    minWidth: 140,
   },
   roundIcon: {
     width: 36,

@@ -42,6 +42,7 @@ import { cleanReply } from '../onboarding/onboarding.service';
 import { DEFAULT_REMINDER_CHANNELS, RemindersService } from '../reminders/reminders.service';
 import { UsersRepository } from '../users/users.repository';
 import { findFreeSlot, utcOffset } from './slots.util';
+import { userAskedForTask } from './task-request';
 import { consistentReply, pick } from './talk-reply';
 import { TalkScheduleDto, TalkSendDto } from './talk.dto';
 
@@ -525,8 +526,9 @@ export class TalkService {
         if (account) {
           const provider = account.provider as ToolProvider;
           const base = { id, type: 'task' as const, title, tool: provider, details: a.details, note: null };
-          if (accountSettings(account).autoSend !== true) {
-            // Affects the team's board: shown as a preview, created only after Send.
+          if (accountSettings(account).autoSend !== true || !userAskedForTask(ctx.text, provider, TOOLS[provider])) {
+            // Affects the team's board: shown as a preview, created only after Send. Even with auto-send on,
+            // only a task the user's own message asked for skips the preview (see userAskedForTask).
             return [{ ...base, status: 'proposed', actionItemId: null }];
           }
           return [await this.toolTaskCard(user, base, { provider, title, details: a.details })];

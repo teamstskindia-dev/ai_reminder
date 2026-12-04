@@ -219,6 +219,18 @@ function ActionItemsPanel({ meeting }: { meeting: AdminMeetingDetail }) {
   );
 }
 
+/** Shown to a viewer instead of the report and action items, which only admin and above may read. */
+function ContentHidden() {
+  return (
+    <Card>
+      <CardContent className="py-8 text-center text-sm text-muted-foreground">
+        This is what the user said, so it is visible to admins only. Ask an admin if you need it; every view is
+        recorded in the audit log.
+      </CardContent>
+    </Card>
+  );
+}
+
 function MeetingDetailContent({ meeting }: { meeting: AdminMeetingDetail }) {
   const router = useRouter();
   const url = useUrlState();
@@ -296,9 +308,11 @@ function MeetingDetailContent({ meeting }: { meeting: AdminMeetingDetail }) {
           <TabsTrigger value="report">Report</TabsTrigger>
           <TabsTrigger value="action-items">
             Action items
-            <Badge variant="secondary" className="ml-1 h-5 px-1.5 tabular-nums">
-              {meeting.actionItems.length}
-            </Badge>
+            {meeting.contentHidden ? null : (
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5 tabular-nums">
+                {meeting.actionItems.length}
+              </Badge>
+            )}
           </TabsTrigger>
           <TabsTrigger value="transcript">Transcript</TabsTrigger>
         </TabsList>
@@ -306,10 +320,10 @@ function MeetingDetailContent({ meeting }: { meeting: AdminMeetingDetail }) {
           <OverviewPanel meeting={meeting} />
         </TabsContent>
         <TabsContent value="report">
-          <ReportPanel report={meeting.report} status={meeting.status} />
+          {meeting.contentHidden ? <ContentHidden /> : <ReportPanel report={meeting.report} status={meeting.status} />}
         </TabsContent>
         <TabsContent value="action-items">
-          <ActionItemsPanel meeting={meeting} />
+          {meeting.contentHidden ? <ContentHidden /> : <ActionItemsPanel meeting={meeting} />}
         </TabsContent>
         <TabsContent value="transcript">
           <TranscriptPanel meetingId={meeting.id} />

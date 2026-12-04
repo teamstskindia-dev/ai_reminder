@@ -56,9 +56,9 @@ async function bootstrap(): Promise<void> {
 
   if (config.swaggerEnabled) setupSwagger(app);
 
-  await app.listen(config.port, '0.0.0.0');
+  await app.listen(config.port, config.host);
   logger.log(
-    `API listening on :${config.port} (swagger ${config.swaggerEnabled ? 'on /docs' : 'disabled'})`,
+    `API listening on ${config.host}:${config.port} (swagger ${config.swaggerEnabled ? 'on /docs' : 'disabled'})`,
     'Bootstrap',
   );
 }

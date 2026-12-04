@@ -1,6 +1,23 @@
 import pino from 'pino';
 import { RequestContext, sanitizeRequestId, withCorrelation } from '../context/request-context';
-import { basePinoOptions, redactPaths, SENSITIVE_KEYS } from './logger.config';
+import { basePinoOptions, logUrl, redactPaths, SENSITIVE_KEYS } from './logger.config';
+
+describe('logUrl', () => {
+  it('drops the query string', () => {
+    expect(logUrl('/api/v1/auth/google/callback?code=abc&state=xyz')).toBe('/api/v1/auth/google/callback');
+  });
+
+  it('redacts the data export token in the path', () => {
+    expect(logUrl('/api/v1/exports/s3cr3tT0ken')).toBe('/api/v1/exports/[REDACTED]');
+    expect(logUrl('/api/v1/exports/s3cr3tT0ken?x=1')).toBe('/api/v1/exports/[REDACTED]');
+  });
+
+  it('keeps ordinary paths and copes with a missing URL', () => {
+    expect(logUrl('/api/v1/captures/123')).toBe('/api/v1/captures/123');
+    expect(logUrl('/api/v1/me/export')).toBe('/api/v1/me/export');
+    expect(logUrl(undefined)).toBe('');
+  });
+});
 
 const R = '[REDACTED]';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

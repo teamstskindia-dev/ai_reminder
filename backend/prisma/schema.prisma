@@ -192,6 +192,12 @@ model Admin {
   status       String    @default("active")
   avatarUrl    String?   @map("avatar_url")
   lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(6)
+  /// Two-factor sign-in: the authenticator (TOTP) secret, AES-256-GCM encrypted. Set during setup.
+  totpSecretEnc String?   @map("totp_secret_enc")
+  /// When two-factor sign-in was turned on (null = off, even while a setup secret is pending).
+  totpEnabledAt DateTime? @map("totp_enabled_at") @db.Timestamptz(6)
+  /// One-time recovery codes for a lost phone: keyed SHA-256 hashes only; each is removed when used.
+  totpRecoveryHashes String[] @default([]) @map("totp_recovery_hashes")
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
 

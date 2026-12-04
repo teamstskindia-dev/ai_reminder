@@ -4,6 +4,7 @@ import { ApiBody, ApiConsumes, ApiNoContentResponse, ApiOperation, ApiTags } fro
 import { Throttle } from '@nestjs/throttler';
 import { memoryStorage } from 'multer';
 import { ThrottleByUser } from '../../common/decorators/metadata.decorators';
+import { UploadSlotsInterceptor } from '../../common/interceptors/upload-slots.interceptor';
 import { ApiDataResponse, ApiErrors } from '../../common/swagger/api-docs.decorators';
 import { CurrentUserId, UserAuth } from '../auth/auth.decorators';
 import { User } from '../users/dto/users.responses.dto';
@@ -72,6 +73,7 @@ export class OnboardingController {
   @ApiDataResponse(TranscriptionResult)
   @ApiErrors('PAYLOAD_TOO_LARGE', 'UNSUPPORTED_MEDIA_TYPE', 'UPSTREAM_ERROR')
   @UseInterceptors(
+    UploadSlotsInterceptor(MAX_VOICE_NOTE_BYTES),
     FileInterceptor('file', {
       storage: memoryStorage(),
       limits: { fileSize: MAX_VOICE_NOTE_BYTES, files: 1, fields: 2, parts: 3 },

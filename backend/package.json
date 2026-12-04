@@ -136,6 +136,9 @@
   },
   "overrides": {
     "multer": "^2.5.0",
-    "js-yaml": "^5.4.1"
+    "js-yaml": "^5.4.1",
+    "@prisma/config": {
+      "effect": "3.22.6"
+    }
   }
 }

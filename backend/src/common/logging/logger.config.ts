@@ -80,6 +80,19 @@ export function prettyAvailable(): boolean {
   }
 }
 
+/**
+ * Path segments that are bearer secrets: whoever has the URL has the resource (the emailed data export
+ * link `/exports/<token>`). They are replaced before the URL is logged.
+ */
+const SECRET_PATH_SEGMENTS = [/(\/exports\/)[^/?#]+/g];
+
+/** A request URL as it may be logged: no query string (OAuth `code`/`state`) and no secret path segments. */
+export function logUrl(url: string | undefined): string {
+  let path = (url ?? '').split('?')[0];
+  for (const re of SECRET_PATH_SEGMENTS) path = path.replace(re, '$1[REDACTED]');
+  return path;
+}
+
 export function basePinoOptions(level: string, pretty: boolean): LoggerOptions {
   pretty = pretty && prettyAvailable();
   return {
@@ -122,7 +135,7 @@ export function buildLoggerParams(opts: { level: string; pretty: boolean; http: 
         req: (req: { id?: unknown; method?: string; url?: string }) => ({
           id: req.id,
           method: req.method,
-          url: (req.url ?? '').split('?')[0],
+          url: logUrl(req.url),
         }),
         res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
       },

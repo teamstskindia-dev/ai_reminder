@@ -1,7 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { Inbox, RefreshCw } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useEmailsInfinite, useSyncEmails } from '@/api/hooks/emails';
@@ -10,7 +10,7 @@ import type { EmailFilter, EmailItem } from '@/api/types';
 import { GroupedItem } from '@/components/ui/GroupedItem';
 import { IconButton } from '@/components/ui/IconButton';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { SkeletonList } from '@/components/ui/Skeleton';
+import { SkeletonFooter, SkeletonList } from '@/components/ui/Skeleton';
 import { EmptyState, ErrorState } from '@/components/ui/StateViews';
 import { useRefreshControl } from '@/hooks/useRefreshControl';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -81,7 +81,7 @@ export function EmailsScreen({ initialFilter = 'important' }: { initialFilter?: 
           }}
           onEndReachedThreshold={0.4}
           ListEmptyComponent={<EmptyState icon={Inbox} title="All clear" message={EMPTY[filter]} />}
-          ListFooterComponent={emails.isFetchingNextPage ? <ActivityIndicator style={styles.pad} color={theme.colors.primary} /> : undefined}
+          ListFooterComponent={emails.isFetchingNextPage ? <SkeletonFooter /> : undefined}
         />
       )}
     </View>

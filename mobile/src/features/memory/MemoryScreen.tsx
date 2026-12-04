@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Brain, ChevronRight, Search, SearchX, UserPlus, Users } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, SectionList, StyleSheet, View } from 'react-native';
+import { FlatList, SectionList, StyleSheet, View } from 'react-native';
 
 import { getErrorMessage } from '@/api/errors';
 import { useCreatePerson, useMemorySearch, useMemoryTimeline, usePeople } from '@/api/hooks/memory';
@@ -13,7 +13,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { PromptDialog } from '@/components/ui/PromptDialog';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { SkeletonList } from '@/components/ui/Skeleton';
+import { SkeletonFooter, SkeletonList } from '@/components/ui/Skeleton';
 import { EmptyState, ErrorState } from '@/components/ui/StateViews';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
@@ -99,7 +99,6 @@ export function MemoryScreen() {
 }
 
 function Timeline() {
-  const theme = useTheme();
   const query = useMemoryTimeline();
   const refreshControl = useRefreshControl(() => query.refetch());
   const sections = useMemo(() => {
@@ -138,7 +137,7 @@ function Timeline() {
           message="Record a conversation, do an evening check-in or connect your email. Everything shows up here by day."
         />
       }
-      ListFooterComponent={query.isFetchingNextPage ? <ActivityIndicator color={theme.colors.primary} style={styles.footer} /> : undefined}
+      ListFooterComponent={query.isFetchingNextPage ? <SkeletonFooter /> : undefined}
       onEndReached={() => {
         if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
       }}
@@ -151,15 +150,11 @@ function Timeline() {
 }
 
 function SearchResults({ q }: { q: string }) {
-  const theme = useTheme();
   const query = useMemorySearch(q);
   if (query.isPending) {
     return (
-      <View style={styles.searching}>
-        <ActivityIndicator color={theme.colors.primary} />
-        <Text variant="callout" tone="secondary">
-          Looking through your memories…
-        </Text>
+      <View style={styles.list}>
+        <SkeletonList count={4} />
       </View>
     );
   }
@@ -290,14 +285,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     paddingTop: 16,
     paddingBottom: 8,
-  },
-  footer: {
-    marginVertical: 16,
-  },
-  searching: {
-    alignItems: 'center',
-    gap: 10,
-    paddingTop: 48,
   },
   noMatch: {
     marginBottom: 12,

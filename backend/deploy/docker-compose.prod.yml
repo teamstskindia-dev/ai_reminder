@@ -64,6 +64,8 @@ services:
     environment:
       <<: *backend-env
       PORT: "4000"
+      # All interfaces inside the container; the port mapping below keeps it on the server's loopback.
+      HOST: "0.0.0.0"
       MIGRATE_ON_START: "true"
     # Loopback only: reachable on the server (or through an SSH tunnel), not from the internet.
     ports:
@@ -155,6 +157,8 @@ services:
       - "8444:8444"
     volumes:
       - ./edge/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Cloudflare's public origin-pull CA (Authenticated Origin Pulls / mTLS, see the Caddyfile); valid until 2029.
+      - ./edge/cloudflare-origin-pull-ca.pem:/etc/caddy/cloudflare-origin-pull-ca.pem:ro
       - ./edge/certs:/certs:ro
       - edge-data:/data
       - edge-config:/config

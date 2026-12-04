@@ -13,6 +13,7 @@ import { TabHeader } from '@/components/layout/TabHeader';
 import { Markdown } from '@/components/markdown/Markdown';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { SkeletonChat, SkeletonRows } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/StateViews';
 import { Text } from '@/components/ui/Text';
 import { Touchable } from '@/components/ui/Touchable';
@@ -147,7 +148,7 @@ function HistorySheet({ visible, lang, onClose, onOpen }: { visible: boolean; la
       <View style={[styles.sheet, { backgroundColor: theme.colors.background, paddingBottom: insets.bottom + 12, borderTopLeftRadius: 24, borderTopRightRadius: 24 }]}>
         <Text variant="subheading" style={styles.sheetTitle}>{pick(lang, 'Past conversations', 'Purani baatein')}</Text>
         {threads.isPending ? (
-          <ActivityIndicator color={theme.colors.primary} />
+          <SkeletonRows count={5} />
         ) : threads.data?.items.length ? (
           <FlatList
             data={threads.data.items}
@@ -347,7 +348,7 @@ export function TalkScreen() {
       <KeyboardAvoider>
         <View style={styles.flex}>
           {!incognito && threadId && messages.isPending ? (
-            <ActivityIndicator style={styles.loading} color={theme.colors.primary} />
+            <SkeletonChat style={styles.loading} />
           ) : items.length ? (
             <FlatList
               inverted
@@ -428,7 +429,7 @@ export function TalkScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
-  loading: { marginTop: 32 },
+  loading: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center', marginTop: 8 },
   rowCenter: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   incognitoBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
