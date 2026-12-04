@@ -1,12 +1,12 @@
 import { AlarmClock } from 'lucide-react-native';
-import { ActivityIndicator, SectionList, StyleSheet, View } from 'react-native';
+import { SectionList, StyleSheet, View } from 'react-native';
 
 import { flattenPages } from '@/api/hooks/pagination';
 import { useRemindersInfinite } from '@/api/hooks/reminders';
 import type { Reminder } from '@/api/types';
 import { GroupedItem } from '@/components/ui/GroupedItem';
 import { SwipeRow } from '@/components/ui/SwipeRow';
-import { SkeletonList } from '@/components/ui/Skeleton';
+import { SkeletonFooter, SkeletonList } from '@/components/ui/Skeleton';
 import { EmptyState, ErrorState } from '@/components/ui/StateViews';
 import { Text } from '@/components/ui/Text';
 import { useRefreshControl } from '@/hooks/useRefreshControl';
@@ -78,7 +78,7 @@ export function RemindersList() {
         stickySectionHeadersEnabled
         contentContainerStyle={styles.list}
         ListEmptyComponent={empty}
-        ListFooterComponent={query.isFetchingNextPage ? <ActivityIndicator color={theme.colors.primary} style={styles.footer} /> : undefined}
+        ListFooterComponent={query.isFetchingNextPage ? <SkeletonFooter /> : undefined}
         onEndReached={() => {
           if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
         }}
@@ -113,8 +113,5 @@ const styles = StyleSheet.create({
   },
   gap: {
     height: 4,
-  },
-  footer: {
-    marginVertical: 16,
   },
 });

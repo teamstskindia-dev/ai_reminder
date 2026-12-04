@@ -1,16 +1,15 @@
 import { CircleCheck, ListChecks } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 
 import { useActionItemsInfinite } from '@/api/hooks/actionItems';
 import { flattenPages } from '@/api/hooks/pagination';
 import { Chip } from '@/components/ui/Chip';
 import { GroupedItem } from '@/components/ui/GroupedItem';
 import { SwipeRow } from '@/components/ui/SwipeRow';
-import { SkeletonList } from '@/components/ui/Skeleton';
+import { SkeletonFooter, SkeletonList } from '@/components/ui/Skeleton';
 import { EmptyState, ErrorState } from '@/components/ui/StateViews';
 import { useRefreshControl } from '@/hooks/useRefreshControl';
-import { useTheme } from '@/theme/ThemeProvider';
 import { MAX_CONTENT_WIDTH } from '@/theme/tokens';
 
 import { ActionItemRow } from './ActionItemRow';
@@ -19,7 +18,6 @@ import { openActionItemEditor, useActionItemActions } from './useActionItemMenu'
 type Filter = 'open' | 'done';
 
 export function ActionItemsList() {
-  const theme = useTheme();
   const [filter, setFilter] = useState<Filter>('open');
   const query = useActionItemsInfinite(filter);
   const actions = useActionItemActions();
@@ -59,7 +57,7 @@ export function ActionItemsList() {
         )}
         contentContainerStyle={styles.list}
         ListEmptyComponent={empty}
-        ListFooterComponent={query.isFetchingNextPage ? <ActivityIndicator color={theme.colors.primary} style={styles.footer} /> : undefined}
+        ListFooterComponent={query.isFetchingNextPage ? <SkeletonFooter /> : undefined}
         onEndReached={() => {
           if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
         }}
@@ -92,8 +90,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 32,
     flexGrow: 1,
-  },
-  footer: {
-    marginVertical: 16,
   },
 });

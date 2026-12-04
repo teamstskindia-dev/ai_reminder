@@ -5,6 +5,7 @@ import { useIntegrations } from '@/api/hooks/profile';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { Text } from '@/components/ui/Text';
 import { useGoogleReconnect } from '@/features/auth/useGoogleReconnect';
 import { useConnectApp } from '@/features/integrations/connect';
@@ -36,49 +37,58 @@ export function ConnectStep({ onNext }: StepProps) {
         </>
       }
     >
-      <Card>
-        <View style={styles.row}>
-          <View style={[styles.icon, { backgroundColor: connected ? theme.colors.successSoft : theme.colors.primarySoft }]}>
-            {connected ? <CalendarCheck size={20} color={theme.colors.success} /> : <CalendarDays size={20} color={theme.colors.primaryText} />}
-          </View>
-          <View style={styles.flex}>
-            <Text variant="subheading">Google Calendar</Text>
-            <Text variant="caption" tone="secondary" numberOfLines={2}>
-              {connected ? (calendar?.accountEmail ?? 'Connected') : 'Meeting prep, reminders and a daily plan'}
-            </Text>
-          </View>
-          {connected ? (
-            <Chip label="Connected" tone="success" />
-          ) : (
-            <Button label="Connect" size="sm" loading={pending} onPress={() => void reconnect()} />
-          )}
-        </View>
-      </Card>
-      <Card muted={!gmailAvailable}>
-        <View style={styles.row}>
-          <View
-            style={[
-              styles.icon,
-              { backgroundColor: gmailConnected ? theme.colors.successSoft : gmailAvailable ? theme.colors.primarySoft : theme.colors.surfaceMuted },
-            ]}
-          >
-            <Mail size={20} color={gmailConnected ? theme.colors.success : gmailAvailable ? theme.colors.primaryText : theme.colors.textMuted} />
-          </View>
-          <View style={styles.flex}>
-            <Text variant="subheading">Gmail</Text>
-            <Text variant="caption" tone="secondary" numberOfLines={2}>
-              {gmailConnected ? (gmail?.accountEmail ?? 'Connected') : 'Alerts for what matters, reply drafts you approve'}
-            </Text>
-          </View>
-          {!gmailAvailable ? (
-            <Chip label="Coming soon" tone="neutral" />
-          ) : gmailConnected ? (
-            <Chip label="Connected" tone="success" />
-          ) : (
-            <Button label="Connect" size="sm" loading={connectingGmail === 'gmail'} onPress={() => void connectApp('gmail', 'send')} />
-          )}
-        </View>
-      </Card>
+      {integrations.isPending ? (
+        <>
+          <Skeleton height={76} radius={16} />
+          <Skeleton height={76} radius={16} />
+        </>
+      ) : (
+        <>
+          <Card>
+            <View style={styles.row}>
+              <View style={[styles.icon, { backgroundColor: connected ? theme.colors.successSoft : theme.colors.primarySoft }]}>
+                {connected ? <CalendarCheck size={20} color={theme.colors.success} /> : <CalendarDays size={20} color={theme.colors.primaryText} />}
+              </View>
+              <View style={styles.flex}>
+                <Text variant="subheading">Google Calendar</Text>
+                <Text variant="caption" tone="secondary" numberOfLines={2}>
+                  {connected ? (calendar?.accountEmail ?? 'Connected') : 'Meeting prep, reminders and a daily plan'}
+                </Text>
+              </View>
+              {connected ? (
+                <Chip label="Connected" tone="success" />
+              ) : (
+                <Button label="Connect" size="sm" loading={pending} onPress={() => void reconnect()} />
+              )}
+            </View>
+          </Card>
+          <Card muted={!gmailAvailable}>
+            <View style={styles.row}>
+              <View
+                style={[
+                  styles.icon,
+                  { backgroundColor: gmailConnected ? theme.colors.successSoft : gmailAvailable ? theme.colors.primarySoft : theme.colors.surfaceMuted },
+                ]}
+              >
+                <Mail size={20} color={gmailConnected ? theme.colors.success : gmailAvailable ? theme.colors.primaryText : theme.colors.textMuted} />
+              </View>
+              <View style={styles.flex}>
+                <Text variant="subheading">Gmail</Text>
+                <Text variant="caption" tone="secondary" numberOfLines={2}>
+                  {gmailConnected ? (gmail?.accountEmail ?? 'Connected') : 'Alerts for what matters, reply drafts you approve'}
+                </Text>
+              </View>
+              {!gmailAvailable ? (
+                <Chip label="Coming soon" tone="neutral" />
+              ) : gmailConnected ? (
+                <Chip label="Connected" tone="success" />
+              ) : (
+                <Button label="Connect" size="sm" loading={connectingGmail === 'gmail'} onPress={() => void connectApp('gmail', 'send')} />
+              )}
+            </View>
+          </Card>
+        </>
+      )}
     </StepLayout>
   );
 }

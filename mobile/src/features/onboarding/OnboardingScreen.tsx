@@ -1,13 +1,14 @@
 import { Image } from 'expo-image';
 import { ArrowRight } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, FlatList, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Animated, FlatList, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOnboardingSlides } from '@/api/hooks/content';
 import type { OnboardingSlideContent, Section } from '@/api/types';
 import { Logo } from '@/components/brand/Logo';
 import { Button } from '@/components/ui/Button';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { Text } from '@/components/ui/Text';
 import { Touchable } from '@/components/ui/Touchable';
 import { useOnboarding } from '@/providers/OnboardingProvider';
@@ -63,7 +64,12 @@ export function OnboardingScreen() {
   if (loading) {
     return (
       <View style={[styles.loading, { backgroundColor: theme.colors.background }]}>
-        <ActivityIndicator color={theme.colors.primary} />
+        <Skeleton width="100%" height={260} radius={24} />
+        <Skeleton width="70%" height={26} />
+        <Skeleton width="90%" height={14} />
+        <Skeleton width="60%" height={14} />
+        <View style={styles.loadingSpacer} />
+        <Skeleton width="100%" height={52} radius={16} />
       </View>
     );
   }
@@ -144,6 +150,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 14,
+    padding: 24,
+  },
+  loadingSpacer: {
+    height: 24,
   },
   page: {
     flex: 1,

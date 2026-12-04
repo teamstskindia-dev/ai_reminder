@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { BrainCog, Download, HatGlasses, LoaderCircle } from 'lucide-react-native';
-import { Linking, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { getErrorMessage } from '@/api/errors';
 import { useDataExport, useRequestExport } from '@/api/hooks/memory';
 import type { UserSettings } from '@/api/types';
 import { ListGroup, ListRow, SwitchRow } from '@/components/ui/ListRow';
+import { SkeletonLines } from '@/components/ui/Skeleton';
 import { formatDayLabel } from '@/utils/format';
 import { openExternal } from '@/utils/links';
 import { toast } from '@/utils/toast';
@@ -25,8 +26,9 @@ export function PrivacySettings({ settings, onChange }: { settings: UserSettings
   const requestExport = useRequestExport();
   const status = exportStatus.data;
 
-  const exportRow =
-    status?.status === 'ready' && status.url ? (
+  const exportRow = exportStatus.isPending ? (
+    <SkeletonLines lines={2} style={styles.exportSkeleton} />
+  ) : status?.status === 'ready' && status.url ? (
       <ListRow
         icon={Download}
         title="Download my data"
@@ -78,3 +80,10 @@ export function PrivacySettings({ settings, onChange }: { settings: UserSettings
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  exportSkeleton: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+});

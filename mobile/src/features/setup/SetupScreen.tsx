@@ -1,6 +1,6 @@
 import { ChevronLeft } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useIntegrations } from '@/api/hooks/profile';
@@ -8,6 +8,7 @@ import type { LanguageStyle, OnboardingChatMessage } from '@/api/types';
 import { Logo } from '@/components/brand/Logo';
 import { IconButton } from '@/components/ui/IconButton';
 import { ProgressBar } from '@/components/ui/ProgressBar';
+import { Skeleton, SkeletonCard } from '@/components/ui/Skeleton';
 import { useAuth } from '@/providers/AuthProvider';
 import { useConfig } from '@/providers/config/ConfigProvider';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -127,7 +128,10 @@ export function SetupScreen() {
       default:
         return (
           <View style={styles.loading}>
-            <ActivityIndicator color={theme.colors.primary} />
+            <Skeleton width={56} height={56} radius={18} />
+            <Skeleton width="65%" height={24} />
+            <Skeleton width="90%" height={14} />
+            <SkeletonCard lines={2} style={styles.loadingCard} />
           </View>
         );
     }
@@ -181,7 +185,10 @@ const styles = StyleSheet.create({
   },
   loading: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 14,
+    paddingTop: 24,
+  },
+  loadingCard: {
+    marginTop: 8,
   },
 });
