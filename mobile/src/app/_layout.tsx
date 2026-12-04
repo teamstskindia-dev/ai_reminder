@@ -2,13 +2,14 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { queryClient } from '@/api/queryClient';
 import { ErrorFallback } from '@/components/ErrorFallback';
 import { OfflineBanner } from '@/components/OfflineBanner';
+import { SkeletonScreen } from '@/components/ui/Skeleton';
 import { UndoBar } from '@/components/UndoBar';
 import { ForceUpdateScreen, MaintenanceScreen } from '@/features/bootstrap/GateScreens';
 import { useCaptureUploader } from '@/features/capture/uploadQueue';
@@ -81,6 +82,7 @@ function AppGate() {
 
 function RootNavigator() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { config, isEnabled } = useConfig();
   const { status, settings, needsSetup, userResolved, user } = useAuth();
   const { seen: onboardingSeen } = useOnboarding();
@@ -165,8 +167,8 @@ function RootNavigator() {
         <Stack.Screen name="+not-found" options={{ headerShown: true, title: 'Not found' }} />
       </Stack>
       {signedIn && !userResolved ? (
-        <View style={[StyleSheet.absoluteFill, styles.loading, { backgroundColor: theme.colors.background }]}>
-          <ActivityIndicator color={theme.colors.primary} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.background, paddingTop: insets.top }]}>
+          <SkeletonScreen />
         </View>
       ) : null}
       <OfflineBanner />
@@ -183,9 +185,5 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-  },
-  loading: {
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

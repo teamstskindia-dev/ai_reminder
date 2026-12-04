@@ -27,7 +27,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { memo, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotificationsInfinite, useUnreadCount } from '@/api/hooks/notifications';
@@ -36,7 +36,7 @@ import type { AppNotification, NotificationType } from '@/api/types';
 import { Chip } from '@/components/ui/Chip';
 import { GroupedItem } from '@/components/ui/GroupedItem';
 import { IconButton } from '@/components/ui/IconButton';
-import { SkeletonList } from '@/components/ui/Skeleton';
+import { SkeletonFooter, SkeletonList } from '@/components/ui/Skeleton';
 import { EmptyState, ErrorState } from '@/components/ui/StateViews';
 import { Text } from '@/components/ui/Text';
 import { Touchable } from '@/components/ui/Touchable';
@@ -170,7 +170,7 @@ export function NotificationsScreen() {
         )}
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 32 }]}
         ListEmptyComponent={empty}
-        ListFooterComponent={query.isFetchingNextPage ? <ActivityIndicator color={theme.colors.primary} style={styles.footer} /> : undefined}
+        ListFooterComponent={query.isFetchingNextPage ? <SkeletonFooter /> : undefined}
         onEndReached={() => {
           if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
         }}
@@ -226,8 +226,5 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
     marginTop: 8,
-  },
-  footer: {
-    marginVertical: 16,
   },
 });

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { MessagesSquare, Trash } from 'lucide-react-native';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDeleteThread, useThreadsInfinite } from '@/api/hooks/assistant';
@@ -8,7 +8,7 @@ import { flattenPages } from '@/api/hooks/pagination';
 import type { AssistantThread } from '@/api/types';
 import { FeatureGate } from '@/components/FeatureGate';
 import { GroupedItem } from '@/components/ui/GroupedItem';
-import { SkeletonList } from '@/components/ui/Skeleton';
+import { SkeletonFooter, SkeletonList } from '@/components/ui/Skeleton';
 import { EmptyState, ErrorState } from '@/components/ui/StateViews';
 import { Text } from '@/components/ui/Text';
 import { Touchable } from '@/components/ui/Touchable';
@@ -90,7 +90,7 @@ function ThreadsContent() {
       )}
       contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 32 }]}
       ListEmptyComponent={empty}
-      ListFooterComponent={query.isFetchingNextPage ? <ActivityIndicator color={theme.colors.primary} style={styles.footer} /> : undefined}
+      ListFooterComponent={query.isFetchingNextPage ? <SkeletonFooter /> : undefined}
       onEndReached={() => {
         if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
       }}
@@ -142,8 +142,5 @@ const styles = StyleSheet.create({
     height: HIT_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  footer: {
-    marginVertical: 16,
   },
 });
