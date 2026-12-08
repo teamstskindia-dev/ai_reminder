@@ -10,8 +10,8 @@
 # any backend stage failed (they may depend on the new API). mobile/** and docs/** never deploy.
 # Actions → CI/CD → Run workflow (on main) with deploy = all | backend | web | admin re-deploys on demand.
 #
-# The backend needs no deploy secrets (the server pulls). Vercel deploys switch on per app with repository variables;
-# until then those jobs are skipped and the run summary says so: WEB_DEPLOY_ENABLED, ADMIN_DEPLOY_ENABLED = true
+# The backend needs no deploy secrets (the server pulls). Vercel deploys are on by default; to pause one, set the
+# repository variable WEB_DEPLOY_ENABLED or ADMIN_DEPLOY_ENABLED to false (the run summary then says it was skipped).
 # Repository secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID_WEB, VERCEL_PROJECT_ID_ADMIN
 # Repository variable: API_PUBLIC_URL (public API origin, once one exists).
 # Production database credentials never reach GitHub: they live only in /opt/remi/.env.production on the VPS.
@@ -111,7 +111,7 @@ jobs:
             verify=false
             if [[ $changed == true || $WORKFLOW_CHANGED == true || $deploy == true || $REQUESTED == all ]]; then verify=true; fi
             note=""
-            if [[ $deploy == true && $enabled != true ]]; then note=" — skipped: set repository variable ${key}_DEPLOY_ENABLED=true"; fi
+            if [[ $deploy == true && $enabled == false ]]; then note=" — skipped: repository variable ${key}_DEPLOY_ENABLED=false"; fi
             echo "verify_${app}=${verify}" >>"$GITHUB_OUTPUT"
             echo "deploy_${app}=${deploy}" >>"$GITHUB_OUTPUT"
             echo "| ${app} | ${changed} | ${verify} | ${deploy}${note} |" >>"$GITHUB_STEP_SUMMARY"
@@ -329,7 +329,7 @@ jobs:
     if: >-
       always() &&
       needs.changes.outputs.deploy_web == 'true' &&
-      vars.WEB_DEPLOY_ENABLED == 'true' &&
+      vars.WEB_DEPLOY_ENABLED != 'false' &&
       needs.verify-web.result == 'success' &&
       !contains(fromJSON('["failure","cancelled"]'), needs.verify-backend.result) &&
       !contains(fromJSON('["failure","cancelled"]'), needs.backend-image.result) &&
@@ -374,7 +374,7 @@ jobs:
     if: >-
       always() &&
       needs.changes.outputs.deploy_admin == 'true' &&
-      vars.ADMIN_DEPLOY_ENABLED == 'true' &&
+      vars.ADMIN_DEPLOY_ENABLED != 'false' &&
       needs.verify-admin.result == 'success' &&
       !contains(fromJSON('["failure","cancelled"]'), needs.verify-backend.result) &&
       !contains(fromJSON('["failure","cancelled"]'), needs.backend-image.result) &&

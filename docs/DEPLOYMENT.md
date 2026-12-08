@@ -109,7 +109,8 @@ origin, used by the `deploy-backend` job. Leave it unset while the API is privat
      and Vercel forwards it to the API, so the login cookies belong to the admin's domain. Redeploy after changing
      these: `NEXT_PUBLIC_*` values are baked in at build time.
 3. Secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_WEB`, `VERCEL_PROJECT_ID_ADMIN`.
-4. Variables: `WEB_DEPLOY_ENABLED=true`, `ADMIN_DEPLOY_ENABLED=true`.
+4. Deploys are on by default. To pause one, set the repository variable `WEB_DEPLOY_ENABLED=false` or
+   `ADMIN_DEPLOY_ENABLED=false`.
 5. Domains: put the website on `<domain>`, the admin on `admin.<domain>` and the API on `api.<domain>` (all under one
    parent), and set `COOKIE_DOMAIN=.<domain>` in `.env.production`. Browser sign-in needs the shared parent domain:
    `*.vercel.app` + `*.hstgr.cloud` cannot share cookies.
