@@ -38,6 +38,7 @@ export const SETTING_LABELS: Record<SettingKey, string> = {
   ai: 'AI',
   bot: 'Meeting bot',
   notifications: 'Notifications',
+  testAccounts: 'Test accounts',
 };
 
 export function useUpdateSetting<K extends SettingKey>(key: K) {

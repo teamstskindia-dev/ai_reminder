@@ -2,6 +2,7 @@ import { ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { EmailSignIn } from "@/components/auth/email-sign-in";
 import { GoogleButton, GoogleButtonFallback } from "@/components/auth/google-button";
 import { Logo } from "@/components/brand/logo";
 import { SafeImage } from "@/components/brand/safe-image";
@@ -39,6 +40,14 @@ export default async function LoginPage() {
           <div className="space-y-4">
             <Suspense fallback={<GoogleButtonFallback label={label} href={href} />}>
               <GoogleButton label={label} href={href} />
+            </Suspense>
+            <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
+              <span className="h-px flex-1 bg-border" />
+              or
+              <span className="h-px flex-1 bg-border" />
+            </div>
+            <Suspense fallback={null}>
+              <EmailSignIn />
             </Suspense>
             {!config.features.signupsEnabled && (
               <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
