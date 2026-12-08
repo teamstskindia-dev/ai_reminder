@@ -105,4 +105,5 @@ export const SETTINGS_DEFAULTS: SettingValue = {
     defaultMeetingReminderMinutes: 10,
     digestEnabled: true,
   },
+  testAccounts: { accounts: [] },
 };

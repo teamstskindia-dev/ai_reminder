@@ -110,6 +110,7 @@ const SEED: Record<SettingKey, unknown> = {
     defaultMeetingReminderMinutes: 10,
     digestEnabled: true,
   },
+  testAccounts: { accounts: [] },
 };
 
 function fieldsOf(result: ReturnType<typeof validateSetting>): string[] {
@@ -117,9 +118,9 @@ function fieldsOf(result: ReturnType<typeof validateSetting>): string[] {
 }
 
 describe('settings schemas', () => {
-  it('has the eight contract keys', () => {
+  it('has the nine contract keys', () => {
     expect([...SETTING_KEYS].sort()).toEqual(
-      ['ai', 'app', 'bot', 'branding', 'features', 'notifications', 'seo', 'theme'].sort(),
+      ['ai', 'app', 'bot', 'branding', 'features', 'notifications', 'seo', 'testAccounts', 'theme'].sort(),
     );
   });
 
@@ -245,7 +246,7 @@ describe('settings schemas', () => {
     expect(validateSetting('seo', null).success).toBe(false);
   });
 
-  it('isSettingKey only accepts the eight keys', () => {
+  it('isSettingKey only accepts the nine keys', () => {
     expect(isSettingKey('branding')).toBe(true);
     expect(isSettingKey('notifications')).toBe(true);
     expect(isSettingKey('toString')).toBe(false);
@@ -259,6 +260,33 @@ describe('settings schemas', () => {
 
   it('public keys are the five client-visible settings', () => {
     expect([...PUBLIC_SETTING_KEYS].sort()).toEqual(['app', 'branding', 'features', 'seo', 'theme']);
+  });
+
+  describe('testAccounts', () => {
+    it('normalizes emails to lower case', () => {
+      const result = validateSetting('testAccounts', { accounts: [{ email: ' QA@Example.com ', code: '090708' }] });
+      expect(result).toEqual({ success: true, value: { accounts: [{ email: 'qa@example.com', code: '090708' }] } });
+    });
+
+    it('rejects a code that is not 6 digits and a bad email', () => {
+      const result = validateSetting('testAccounts', {
+        accounts: [
+          { email: 'qa@example.com', code: '12345' },
+          { email: 'not-an-email', code: '123456' },
+        ],
+      });
+      expect(fieldsOf(result).sort()).toEqual(['value.accounts.0.code', 'value.accounts.1.email']);
+    });
+
+    it('rejects the same email twice (in any case)', () => {
+      const result = validateSetting('testAccounts', {
+        accounts: [
+          { email: 'qa@example.com', code: '111111' },
+          { email: 'QA@example.com', code: '222222' },
+        ],
+      });
+      expect(result.success).toBe(false);
+    });
   });
 
   describe('bot provider', () => {

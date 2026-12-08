@@ -77,6 +77,18 @@ export class EmailAuthService {
     const email = normalizeEmail(rawEmail);
     const id = sha256(email);
     const ip = sha256(clientIp ?? 'unknown');
+    const codeKey = RedisKeys.emailCode(id);
+
+    // A test account (admin panel → Test accounts) gets its fixed code and no email. The hourly code limits
+    // exist to stop email spam, so they are skipped; verify() treats the code like any other, so the guess
+    // limits (5 per client, 15 an hour for the address) and single use still apply.
+    const testAccount = (await this.settings.get('testAccounts')).accounts.find((a) => a.email === email);
+    if (testAccount) {
+      await this.redis.set(codeKey, this.hash(email, testAccount.code), 'EX', CODE_TTL_SECONDS);
+      await this.redis.del(RedisKeys.emailCodeAttemptsIp(id, ip));
+      return;
+    }
+
     const rateIpKey = RedisKeys.emailCodeRateIp(id, ip);
     const sentByClient = await incrWithTtl(this.redis, rateIpKey, HOUR_SECONDS);
     if (sentByClient > MAX_CODES_PER_HOUR) {
@@ -91,15 +103,10 @@ export class EmailAuthService {
       throw AppException.rateLimited('Too many codes requested. Try again in an hour.', HOUR_SECONDS);
     }
 
-    // The test account (DEMO_LOGIN_EMAIL) gets its fixed code and no email; verify() treats it like any code.
-    const demo = this.config.demoLogin;
-    const isDemo = demo?.email === email;
-    const code = isDemo ? demo.code : String(randomInt(0, 1_000_000)).padStart(6, '0');
-    const codeKey = RedisKeys.emailCode(id);
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     await this.redis.set(codeKey, this.hash(email, code), 'EX', CODE_TTL_SECONDS);
     // The asking client gets a fresh set of guesses for the new code (the hourly total stays).
     await this.redis.del(RedisKeys.emailCodeAttemptsIp(id, ip));
-    if (isDemo) return;
 
     /** Nothing reached the user: forget the code and give the hourly allowances back. */
     const release = async () => {

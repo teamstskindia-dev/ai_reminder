@@ -110,12 +110,16 @@ export class AuthController {
     description:
       'Returns tokens like `POST /auth/exchange`. Creates the account on first sign-in (unless sign-ups are ' +
       'paused). A code is single use. A client gets 5 guesses per code (more are refused for that client only); ' +
-      '15 wrong guesses for an address within an hour, from all clients, invalidate the code.',
+      '15 wrong guesses for an address within an hour, from all clients, invalidate the code. ' +
+      'With `platform: "web"` the website also gets the httpOnly auth cookies.',
   })
   @ApiDataResponse(SignInResult)
   @ApiErrors('UNAUTHORIZED', 'FORBIDDEN')
-  async emailVerify(@Body() dto: EmailVerifyDto, @Req() req: AppRequest) {
-    return this.auth.emailSignIn(dto.email, dto.code, clientContext(req));
+  async emailVerify(@Body() dto: EmailVerifyDto, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
+    const result = await this.auth.emailSignIn(dto.email, dto.code, clientContext(req));
+    // Mobile must never receive auth cookies (its HTTP stack may keep them); only the website asks for them.
+    if (dto.platform === 'web') this.cookies.set(res, 'user', result.tokens);
+    return result;
   }
 
   @Post('apple')
