@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Post, Query, Req, Res } from '@nestjs/
 import { ApiFoundResponse, ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
-import { MaintenanceExempt } from '../../common/decorators/metadata.decorators';
+import { MaintenanceExempt, ThrottleByUser } from '../../common/decorators/metadata.decorators';
 import { clientContext } from '../../common/http/request.types';
 import type { AppRequest } from '../../common/http/request.types';
 import { isSessionRejected } from '../../common/errors/app.exception';
@@ -22,9 +22,15 @@ import {
 import { EmailAuthService } from './email-auth.service';
 import { GoogleAuthService } from './google-auth.service';
 
+/**
+ * Strict per-IP limit for the routes that sign someone in (codes and tokens can be guessed there).
+ * Session routes (refresh, logout, me) keep the global limit: many users can share one IP (mobile carrier
+ * NAT, office Wi-Fi), and a 429 on refresh must not end their sessions.
+ */
+const SIGN_IN_THROTTLE = { default: { limit: 10, ttl: 60_000 } };
+
 @ApiTags('auth')
 @MaintenanceExempt()
-@Throttle({ default: { limit: 10, ttl: 60_000 } })
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -35,6 +41,7 @@ export class AuthController {
   ) {}
 
   @Get('google')
+  @Throttle(SIGN_IN_THROTTLE)
   @ApiOperation({
     summary: 'Start Google sign-in',
     description:
@@ -49,6 +56,7 @@ export class AuthController {
   }
 
   @Get('google/callback')
+  @Throttle(SIGN_IN_THROTTLE)
   @ApiOperation({
     summary: 'Google OAuth callback',
     description:
@@ -63,6 +71,7 @@ export class AuthController {
 
   @Post('exchange')
   @HttpCode(200)
+  @Throttle(SIGN_IN_THROTTLE)
   @ApiOperation({
     summary: 'Exchange the one-time sign-in code for tokens',
     description:
@@ -95,6 +104,7 @@ export class AuthController {
 
   @Post('email/verify')
   @HttpCode(200)
+  @Throttle(SIGN_IN_THROTTLE)
   @ApiOperation({
     summary: 'Email sign-in, step 2: verify the code',
     description:
@@ -110,6 +120,7 @@ export class AuthController {
 
   @Post('apple')
   @HttpCode(200)
+  @Throttle(SIGN_IN_THROTTLE)
   @ApiOperation({
     summary: 'Sign in with Apple (iOS)',
     description:
@@ -164,6 +175,7 @@ export class AuthController {
 
   @Get('me')
   @UserAuth()
+  @ThrottleByUser()
   @ApiOperation({ summary: 'Get the signed-in user and their settings' })
   @ApiDataResponse(MeResult)
   me(@CurrentUserId() userId: string) {
