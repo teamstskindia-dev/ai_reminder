@@ -139,6 +139,26 @@ export const notificationsSchema = z
   })
   .strict();
 
+/**
+ * Email sign-in test accounts (e.g. for QA or store review): each address gets its fixed 6-digit code instead
+ * of an emailed one, on the app and the website. Anyone who knows a pair can sign in to that account.
+ */
+export const testAccountsSchema = z
+  .object({
+    accounts: z
+      .array(
+        z
+          .object({
+            email: z.string().trim().toLowerCase().pipe(z.email()),
+            code: z.string().regex(/^\d{6}$/, 'must be 6 digits'),
+          })
+          .strict(),
+      )
+      .max(20)
+      .refine((list) => new Set(list.map((a) => a.email)).size === list.length, 'each email can be listed once'),
+  })
+  .strict();
+
 export const SETTINGS_SCHEMAS = {
   branding: brandingSchema,
   theme: themeSchema,
@@ -148,6 +168,7 @@ export const SETTINGS_SCHEMAS = {
   ai: aiSchema,
   bot: botSchema,
   notifications: notificationsSchema,
+  testAccounts: testAccountsSchema,
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS_SCHEMAS;
@@ -156,11 +177,14 @@ export type BotSettings = SettingValue['bot'];
 export type RecallBotSettings = BotSettings['recall'];
 export type AiSettings = SettingValue['ai'];
 export type NotificationSettings = SettingValue['notifications'];
+export type TestAccountsSettings = SettingValue['testAccounts'];
 
 export const SETTING_KEYS = Object.keys(SETTINGS_SCHEMAS) as SettingKey[];
 export const PUBLIC_SETTING_KEYS: SettingKey[] = ['branding', 'theme', 'features', 'app', 'seo'];
 /** Keys an `editor` may change; everything else needs `admin`. */
 export const EDITOR_SETTING_KEYS: SettingKey[] = ['branding', 'theme', 'seo'];
+/** Keys only an `admin` may read (they hold sign-in codes); viewers and editors never receive them. */
+export const ADMIN_READ_SETTING_KEYS: SettingKey[] = ['testAccounts'];
 
 export function isSettingKey(key: string): key is SettingKey {
   return Object.prototype.hasOwnProperty.call(SETTINGS_SCHEMAS, key);

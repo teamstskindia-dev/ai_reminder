@@ -408,7 +408,7 @@ Invalidation is centralised in `ContentCacheService.invalidate(scope)`, which ev
 | Output safety | Clients render markdown with raw HTML disabled and pass every dynamic link through `safeUrl`; email templates HTML-escape all variables. Transcripts are delimited as untrusted data in prompts, and model output is schema-validated and never executed. |
 | Data at rest | Google tokens encrypted with AES-256-GCM (`ENCRYPTION_KEY`, 32 bytes). Database URLs, Supabase service key and API keys exist only server-side; production boot fails on weak or example secrets. Raw SQL only through Prisma tagged templates (never `*Unsafe` with external input). |
 | Bot isolation | Fresh temporary browser profile per meeting; main-frame navigation limited to Google origins; no downloads; runs as a non-root container user. |
-| Abuse | Redis-backed rate limits: global 120 req/min/IP, auth 10/min, Ask-AI 20/min/user, plus plan quotas (`PLAN_LIMIT_REACHED`). |
+| Abuse | Redis-backed rate limits: global 120 req/min/IP, sign-in routes 10/min/IP (email code request 5/min; refresh, logout and `/auth/me` use the global limit, `/auth/me` per user), Ask-AI 20/min/user, plus plan quotas (`PLAN_LIMIT_REACHED`). |
 | Audit and privacy | Every admin mutation writes `audit_logs` (admin, action, entity, diff, IP, user agent). Users can disconnect Calendar (token revoked at Google) and delete their account (cascade delete). |
 
 ### 8.1 Error handling

@@ -599,6 +599,16 @@ export interface NotificationSettings {
   digestEnabled: boolean;
 }
 
+/** Email sign-in test accounts: each address signs in with its fixed 6-digit code, no email is sent. */
+export interface TestAccount {
+  email: string;
+  code: string;
+}
+
+export interface TestAccountsSettings {
+  accounts: TestAccount[];
+}
+
 export interface SettingValue {
   branding: Branding;
   theme: Theme;
@@ -608,6 +618,7 @@ export interface SettingValue {
   ai: AiSettings;
   bot: BotSettings;
   notifications: NotificationSettings;
+  testAccounts: TestAccountsSettings;
 }
 
 export type SettingKey = keyof SettingValue;
@@ -620,6 +631,7 @@ export const SETTING_KEYS = [
   'ai',
   'bot',
   'notifications',
+  'testAccounts',
 ] as const satisfies readonly SettingKey[];
 
 export interface AppSettingRecord<K extends SettingKey = SettingKey> {

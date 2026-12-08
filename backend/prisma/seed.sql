@@ -117,6 +117,11 @@ $json$::jsonb),
   "defaultMeetingReminderMinutes": 10,
   "digestEnabled": true
 }
+$json$::jsonb),
+('testAccounts', false, 'Email sign-in test accounts with fixed codes (admin only)', $json$
+{
+  "accounts": []
+}
 $json$::jsonb)
 on conflict (key) do nothing;
 

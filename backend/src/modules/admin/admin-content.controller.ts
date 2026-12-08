@@ -13,11 +13,12 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiNoContentResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import type { AdminRole } from '../../common/types/api.types';
 import type { AdminRow } from '../../infra/prisma/models';
-import { AdminAuth, assertRole, CurrentAdmin } from '../auth/auth.decorators';
+import { AdminAuth, assertRole, CurrentAdmin, hasRole } from '../auth/auth.decorators';
 import { ContentCacheService } from '../content/content-cache.service';
 import { CmsPage } from '../content/content.responses.dto';
-import { EDITOR_SETTING_KEYS, isSettingKey, SETTING_KEYS } from '../content/settings.schemas';
+import { ADMIN_READ_SETTING_KEYS, EDITOR_SETTING_KEYS, isSettingKey, SETTING_KEYS } from '../content/settings.schemas';
 import { SettingsService } from '../content/settings.service';
 import { AppException } from '../../common/errors/app.exception';
 import { ApiDataResponse, ApiErrors, ApiPaginatedResponse } from '../../common/swagger/api-docs.decorators';
@@ -62,18 +63,27 @@ export class AdminContentController {
 
   // ---------- settings ----------
   @Get('settings')
-  @ApiOperation({ summary: 'List all app settings with their current values' })
+  @ApiOperation({
+    summary: 'List all app settings with their current values',
+    description: `${ADMIN_READ_SETTING_KEYS.map((k) => `\`${k}\``).join(', ')} is left out below the \`admin\` role.`,
+  })
   @ApiDataResponse(AppSettingRecord, { isArray: true })
-  listSettings() {
-    return this.settings.listRecords();
+  async listSettings(@CurrentAdmin() admin: AdminRow) {
+    const records = await this.settings.listRecords();
+    if (hasRole(admin.role as AdminRole, 'admin')) return records;
+    return records.filter((r) => !ADMIN_READ_SETTING_KEYS.includes(r.key));
   }
 
   @Get('settings/:key')
-  @ApiOperation({ summary: 'Get one app setting' })
+  @ApiOperation({
+    summary: 'Get one app setting',
+    description: `${ADMIN_READ_SETTING_KEYS.map((k) => `\`${k}\``).join(', ')} needs the \`admin\` role.`,
+  })
   @ApiParam(SETTING_KEY_PARAM)
   @ApiDataResponse(AppSettingRecord)
   @ApiErrors('NOT_FOUND')
-  getSetting(@Param('key') key: string) {
+  getSetting(@CurrentAdmin() admin: AdminRow, @Param('key') key: string) {
+    if (isSettingKey(key) && ADMIN_READ_SETTING_KEYS.includes(key)) assertRole(admin, 'admin');
     return this.settings.getRecord(key);
   }
 

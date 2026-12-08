@@ -63,7 +63,7 @@ class FakeRedis {
 
 const EMAIL = 'asha@example.com';
 
-function setup() {
+function setup(testAccounts: { email: string; code: string }[] = []) {
   const redis = new FakeRedis();
   const sent: string[] = [];
   const mail = {
@@ -81,6 +81,7 @@ function setup() {
             notifications: { emailEnabled: true, fromName: 'Remi', fromEmail: 'hi@example.com' },
             branding: { appName: 'Remi' },
             features: { signupsEnabled: true },
+            testAccounts: { accounts: testAccounts },
           } as Record<string, unknown>
         )[key],
       ),
@@ -196,6 +197,46 @@ describe('EmailAuthService', () => {
       for (let i = 0; i < 5; i++) await service.start(EMAIL, ip);
     }
     await expect(service.start(EMAIL, '4.4.4.4')).rejects.toBeInstanceOf(RateLimitedError);
+  });
+
+  describe('test accounts (admin setting testAccounts)', () => {
+    const DEMO = { email: 'vbtest@gmail.com', code: '090708' };
+
+    it('signs in with the fixed code and sends no email', async () => {
+      const { service, mail } = setup([DEMO]);
+      await service.start('  VBTest@Gmail.com ');
+      expect(mail.send).not.toHaveBeenCalled();
+      await expect(service.verify(DEMO.email, DEMO.code)).resolves.toEqual({ userId: 'user-1', isNewUser: false });
+    });
+
+    it('rejects a wrong code, and the fixed code is single use like any other', async () => {
+      const { service } = setup([DEMO]);
+      await service.start(DEMO.email);
+      await expect(service.verify(DEMO.email, '123456')).rejects.toBeInstanceOf(UnauthorizedError);
+      await expect(service.verify(DEMO.email, DEMO.code)).resolves.toMatchObject({ userId: 'user-1' });
+      await expect(service.verify(DEMO.email, DEMO.code)).rejects.toThrow(/expired/);
+    });
+
+    it('needs start() first, so the code alone does not sign in', async () => {
+      const { service } = setup([DEMO]);
+      await expect(service.verify(DEMO.email, DEMO.code)).rejects.toThrow(/expired/);
+    });
+
+    it('skips the hourly code limits (no email is sent) but keeps the guess limits', async () => {
+      const { service } = setup([DEMO]);
+      for (let i = 0; i < 20; i++) await service.start(DEMO.email);
+      for (let i = 0; i < 5; i++) {
+        await expect(service.verify(DEMO.email, '123456')).rejects.toBeInstanceOf(UnauthorizedError);
+      }
+      await expect(service.verify(DEMO.email, DEMO.code)).rejects.toThrow(/Too many wrong codes/);
+    });
+
+    it('leaves other addresses on emailed random codes', async () => {
+      const { service, mail, lastCode } = setup([DEMO]);
+      await service.start(EMAIL);
+      expect(mail.send).toHaveBeenCalledTimes(1);
+      await expect(service.verify(EMAIL, lastCode())).resolves.toMatchObject({ userId: 'user-1' });
+    });
   });
 
   it('still accepts a code stored in the previous { hash, attempts } format', async () => {

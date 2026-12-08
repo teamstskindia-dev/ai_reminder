@@ -4,6 +4,7 @@ import {
   Bot,
   CreditCard,
   Flag,
+  FlaskConical,
   Image as ImageIcon,
   LayoutDashboard,
   LayoutTemplate,
@@ -71,6 +72,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { title: 'AI', href: '/ai', icon: BrainCircuit },
       { title: 'Meeting bot', href: '/bot', icon: Bot },
       { title: 'Notifications', href: '/notifications', icon: Bell },
+      { title: 'Test accounts', href: '/settings/test-accounts', icon: FlaskConical, minRole: 'admin' },
     ],
   },
   {
@@ -98,6 +100,7 @@ export const SEGMENT_LABELS: Record<string, string> = {
   branding: 'Branding',
   theme: 'Theme',
   features: 'Features & app',
+  'test-accounts': 'Test accounts',
   seo: 'SEO',
   ai: 'AI',
   prompts: 'Prompts',

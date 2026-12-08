@@ -10,6 +10,7 @@ import type {
   RecallBotSettings,
   Seo,
   SettingKey,
+  TestAccountsSettings,
   Theme,
 } from '@/lib/api/types';
 
@@ -158,6 +159,28 @@ export const notificationSettingsSchema = z.object({
   digestEnabled: z.boolean(),
 }) satisfies z.ZodType<NotificationSettings>;
 
+export const testAccountsSettingsSchema = z
+  .object({
+    accounts: z
+      .array(
+        z.object({
+          email,
+          code: z.string().regex(/^\d{6}$/, 'The code must be exactly 6 digits'),
+        }),
+      )
+      .max(20, 'Add at most 20 test accounts'),
+  })
+  .superRefine((value, ctx) => {
+    const seen = new Set<string>();
+    value.accounts.forEach((account, index) => {
+      const key = account.email.trim().toLowerCase();
+      if (seen.has(key)) {
+        ctx.addIssue({ code: 'custom', path: ['accounts', index, 'email'], message: 'This email is already listed' });
+      }
+      seen.add(key);
+    });
+  }) satisfies z.ZodType<TestAccountsSettings>;
+
 export const settingSchemas = {
   branding: brandingSchema,
   theme: themeSchema,
@@ -167,4 +190,5 @@ export const settingSchemas = {
   ai: aiSettingsSchema,
   bot: botSettingsSchema,
   notifications: notificationSettingsSchema,
+  testAccounts: testAccountsSettingsSchema,
 } satisfies Record<SettingKey, z.ZodType>;

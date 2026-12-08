@@ -50,6 +50,15 @@ export class EmailVerifyDto extends EmailStartDto {
   @ApiProperty({ example: '042317', description: 'The 6-digit code from the email' })
   @Matches(/^\d{6}$/, { message: 'The code has 6 digits' })
   code: string;
+
+  @ApiPropertyOptional({
+    enum: ['web', 'mobile'],
+    default: 'mobile',
+    description: 'The website sends `web` to also get the httpOnly auth cookies; the app leaves it out.',
+  })
+  @IsOptional()
+  @IsIn(['web', 'mobile'])
+  platform?: 'web' | 'mobile';
 }
 
 export class AppleSignInDto {
