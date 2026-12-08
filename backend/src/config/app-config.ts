@@ -121,6 +121,12 @@ export class AppConfig {
     return { host, port, user, pass, configured: !!host };
   }
 
+  /** Test account for email sign-in (DEMO_LOGIN_EMAIL + DEMO_LOGIN_CODE), or undefined when off. */
+  get demoLogin(): { email: string; code: string } | undefined {
+    const { DEMO_LOGIN_EMAIL: email, DEMO_LOGIN_CODE: code } = this.env;
+    return email && code ? { email: email.toLowerCase(), code } : undefined;
+  }
+
   get urls() {
     return {
       api: this.env.API_PUBLIC_URL.replace(/\/$/, ''),

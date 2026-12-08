@@ -131,6 +131,13 @@ export const envSchema = z
     SMTP_USER: optionalString,
     SMTP_PASS: optionalString,
 
+    /**
+     * Test account for email sign-in: this address gets this fixed 6-digit code instead of an emailed one.
+     * Set both or neither; empty = off. Anyone who knows the pair can sign in to that account.
+     */
+    DEMO_LOGIN_EMAIL: optionalString,
+    DEMO_LOGIN_CODE: optionalString,
+
     EXPO_ACCESS_TOKEN: optionalString,
 
     ADMIN_SEED_EMAIL: optionalString,
@@ -203,6 +210,16 @@ export const envSchema = z
         path: ['GEMINI_API_KEY'],
         message: 'GEMINI_API_KEY is required unless AI_MOCK=true',
       });
+    }
+    if (!env.DEMO_LOGIN_EMAIL !== !env.DEMO_LOGIN_CODE) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [env.DEMO_LOGIN_EMAIL ? 'DEMO_LOGIN_CODE' : 'DEMO_LOGIN_EMAIL'],
+        message: 'Set both DEMO_LOGIN_EMAIL and DEMO_LOGIN_CODE, or neither',
+      });
+    }
+    if (env.DEMO_LOGIN_CODE && !/^\d{6}$/.test(env.DEMO_LOGIN_CODE)) {
+      ctx.addIssue({ code: 'custom', path: ['DEMO_LOGIN_CODE'], message: 'DEMO_LOGIN_CODE must be 6 digits' });
     }
     if (env.ADMIN_SEED_PASSWORD && env.ADMIN_SEED_PASSWORD.length < 12) {
       ctx.addIssue({

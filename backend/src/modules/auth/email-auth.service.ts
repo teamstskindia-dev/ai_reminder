@@ -91,11 +91,15 @@ export class EmailAuthService {
       throw AppException.rateLimited('Too many codes requested. Try again in an hour.', HOUR_SECONDS);
     }
 
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    // The test account (DEMO_LOGIN_EMAIL) gets its fixed code and no email; verify() treats it like any code.
+    const demo = this.config.demoLogin;
+    const isDemo = demo?.email === email;
+    const code = isDemo ? demo.code : String(randomInt(0, 1_000_000)).padStart(6, '0');
     const codeKey = RedisKeys.emailCode(id);
     await this.redis.set(codeKey, this.hash(email, code), 'EX', CODE_TTL_SECONDS);
     // The asking client gets a fresh set of guesses for the new code (the hourly total stays).
     await this.redis.del(RedisKeys.emailCodeAttemptsIp(id, ip));
+    if (isDemo) return;
 
     /** Nothing reached the user: forget the code and give the hourly allowances back. */
     const release = async () => {

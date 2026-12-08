@@ -63,7 +63,7 @@ class FakeRedis {
 
 const EMAIL = 'asha@example.com';
 
-function setup() {
+function setup(demoLogin?: { email: string; code: string }) {
   const redis = new FakeRedis();
   const sent: string[] = [];
   const mail = {
@@ -89,7 +89,7 @@ function setup() {
     findByEmail: jest.fn(() => Promise.resolve({ id: 'user-1', status: 'active' })),
     update: jest.fn(() => Promise.resolve()),
   };
-  const config = { encryptionKey: Buffer.alloc(32, 7), isProduction: false };
+  const config = { encryptionKey: Buffer.alloc(32, 7), isProduction: false, demoLogin };
   const service = new EmailAuthService(
     config as unknown as AppConfig,
     mail as unknown as MailService,
@@ -196,6 +196,37 @@ describe('EmailAuthService', () => {
       for (let i = 0; i < 5; i++) await service.start(EMAIL, ip);
     }
     await expect(service.start(EMAIL, '4.4.4.4')).rejects.toBeInstanceOf(RateLimitedError);
+  });
+
+  describe('test account (DEMO_LOGIN_EMAIL / DEMO_LOGIN_CODE)', () => {
+    const DEMO = { email: 'vbtest@gmail.com', code: '090708' };
+
+    it('signs in with the fixed code and sends no email', async () => {
+      const { service, mail } = setup(DEMO);
+      await service.start('  VBTest@Gmail.com ');
+      expect(mail.send).not.toHaveBeenCalled();
+      await expect(service.verify(DEMO.email, DEMO.code)).resolves.toEqual({ userId: 'user-1', isNewUser: false });
+    });
+
+    it('rejects a wrong code, and the fixed code is single use like any other', async () => {
+      const { service } = setup(DEMO);
+      await service.start(DEMO.email);
+      await expect(service.verify(DEMO.email, '123456')).rejects.toBeInstanceOf(UnauthorizedError);
+      await expect(service.verify(DEMO.email, DEMO.code)).resolves.toMatchObject({ userId: 'user-1' });
+      await expect(service.verify(DEMO.email, DEMO.code)).rejects.toThrow(/expired/);
+    });
+
+    it('needs start() first, so the code alone does not sign in', async () => {
+      const { service } = setup(DEMO);
+      await expect(service.verify(DEMO.email, DEMO.code)).rejects.toThrow(/expired/);
+    });
+
+    it('leaves other addresses on emailed random codes', async () => {
+      const { service, mail, lastCode } = setup(DEMO);
+      await service.start(EMAIL);
+      expect(mail.send).toHaveBeenCalledTimes(1);
+      await expect(service.verify(EMAIL, lastCode())).resolves.toMatchObject({ userId: 'user-1' });
+    });
   });
 
   it('still accepts a code stored in the previous { hash, attempts } format', async () => {
