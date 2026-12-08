@@ -6,13 +6,14 @@
 #                 Watchtower (scope remi) pulls :production, the api migrates Supabase on start
 #   web/**      → Vercel production (website project)
 #   admin/**    → Vercel production (admin project)
-# Several apps changed → each one deploys. The website and admin wait for the backend image and are held back if
+# Several apps changed → each one deploys. The website and admin wait for the backend rollout and are held back if
 # any backend stage failed (they may depend on the new API). mobile/** and docs/** never deploy.
 # Actions → CI/CD → Run workflow (on main) with deploy = all | backend | web | admin re-deploys on demand.
 #
 # The backend needs no deploy secrets (the server pulls). Vercel deploys switch on per app with repository variables;
 # until then those jobs are skipped and the run summary says so: WEB_DEPLOY_ENABLED, ADMIN_DEPLOY_ENABLED = true
 # Repository secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID_WEB, VERCEL_PROJECT_ID_ADMIN
+# Repository variable: API_PUBLIC_URL (public API origin, once one exists).
 # Production database credentials never reach GitHub: they live only in /opt/remi/.env.production on the VPS.
 name: CI/CD
 
@@ -298,16 +299,41 @@ jobs:
           echo "ref=${IMAGE}@${DIGEST}" >>"$GITHUB_OUTPUT"
           echo "Image: \`${IMAGE}@${DIGEST}\`" >>"$GITHUB_STEP_SUMMARY"
 
+  deploy-backend:
+    name: Backend · confirm Watchtower rollout
+    needs: [changes, backend-image]
+    if: needs.changes.outputs.deploy_backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ vars.API_PUBLIC_URL }}
+    concurrency:
+      group: deploy-backend-production
+      cancel-in-progress: false
+    steps:
+      - name: Wait until the VPS serves this commit
+        env:
+          API_PUBLIC_URL: ${{ vars.API_PUBLIC_URL }}
+          EXPECTED: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "$API_PUBLIC_URL" ]; then
+            echo "::warning::Repository variable API_PUBLIC_URL is not set; skipping the rollout check."
+            exit 0
+          fi
+
   deploy-web:
     name: Website · deploy to Vercel
-    needs: [changes, verify-web, verify-backend, backend-image]
+    needs: [changes, verify-web, verify-backend, backend-image, deploy-backend]
     if: >-
       always() &&
       needs.changes.outputs.deploy_web == 'true' &&
       vars.WEB_DEPLOY_ENABLED == 'true' &&
       needs.verify-web.result == 'success' &&
       !contains(fromJSON('["failure","cancelled"]'), needs.verify-backend.result) &&
-      !contains(fromJSON('["failure","cancelled"]'), needs.backend-image.result)
+      !contains(fromJSON('["failure","cancelled"]'), needs.backend-image.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.deploy-backend.result)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
@@ -344,14 +370,15 @@ jobs:
 
   deploy-admin:
     name: Admin · deploy to Vercel
-    needs: [changes, verify-admin, verify-backend, backend-image]
+    needs: [changes, verify-admin, verify-backend, backend-image, deploy-backend]
     if: >-
       always() &&
       needs.changes.outputs.deploy_admin == 'true' &&
       vars.ADMIN_DEPLOY_ENABLED == 'true' &&
       needs.verify-admin.result == 'success' &&
       !contains(fromJSON('["failure","cancelled"]'), needs.verify-backend.result) &&
-      !contains(fromJSON('["failure","cancelled"]'), needs.backend-image.result)
+      !contains(fromJSON('["failure","cancelled"]'), needs.backend-image.result) &&
+      !contains(fromJSON('["failure","cancelled"]'), needs.deploy-backend.result)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
