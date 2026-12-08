@@ -65,9 +65,7 @@ PR / push ──► changes ──► verify-backend │ verify-web │ verify-a
 merge to main ─► backend changed ─► backend-image: push remi-backend:<sha> + :production
                                      └► Watchtower (≤ 2 min) pulls :production, restarts api → worker → bot;
                                         the api applies pending Prisma migrations on start
-                                     └► deploy-backend: once API_PUBLIC_URL is set, waits until its /api/v1/health
-                                        reports version == <sha> (skipped with a warning while the API is private)
-               ─► web changed   ─► deploy-web   (Vercel CLI)    ┐ wait for the backend rollout;
+               ─► web changed   ─► deploy-web   (Vercel CLI)    ┐ wait for the backend image;
                ─► admin changed ─► deploy-admin (Vercel CLI)    ┘ held back if any backend stage failed
 ```
 
@@ -94,9 +92,6 @@ merge to main ─► backend changed ─► backend-image: push remi-backend:<sh
   seconds old and new code can run together. Keep releases backward compatible (expand → migrate → contract).
 
 ## 4. GitHub and Vercel settings
-
-**Repository variable** (Settings → Secrets and variables → Actions → Variables): `API_PUBLIC_URL`, the public API
-origin, which the rollout check uses. Leave it unset while the API is private.
 
 **Vercel** (website and admin):
 

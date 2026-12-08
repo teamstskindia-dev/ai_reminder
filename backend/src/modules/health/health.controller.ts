@@ -10,7 +10,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service';
 import { REDIS } from '../../infra/redis/redis.constants';
 import { HealthStatus } from './health.dto';
 
-/** Git SHA baked into the image (Docker build-arg GIT_SHA); CI compares it to confirm a Watchtower rollout. */
+/** Git SHA baked into the image (Docker build-arg GIT_SHA), to see which build is running. */
 const VERSION = process.env.REMI_VERSION || 'dev';
 
 function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {

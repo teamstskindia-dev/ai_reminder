@@ -497,7 +497,6 @@ cost is that api and worker containers also carry the Chromium layers (disk only
 **CI/CD** (`.github/workflows/ci-cd.yml`) verifies only the apps that changed on every PR. A merge to `main` deploys only
 what changed:
 - backend → GHCR `remi-backend:production`, which Watchtower on the VPS pulls (the api migrates Supabase on start);
-  CI waits until `/api/v1/health` reports the new commit;
 - web / admin → Vercel production.
 
 Frontends wait for the backend rollout when both changed. The mobile app is released separately with EAS
