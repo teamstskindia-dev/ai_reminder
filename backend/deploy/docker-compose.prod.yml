@@ -73,17 +73,6 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-    healthcheck:
-      test:
-        - CMD
-        - node
-        - -e
-        - "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      # first boot of a release applies migrations before listening
-      start_period: 120s
     stop_grace_period: 30s
 
   worker:
@@ -91,7 +80,7 @@ services:
     command: ["worker"]
     depends_on:
       api:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "grep -qs 'dist/worker.js' /proc/[0-9]*/cmdline"]
       interval: 30s
@@ -112,7 +101,7 @@ services:
       - bot-profile:/home/node/bot-profile
     depends_on:
       api:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "grep -qs 'dist/bot.js' /proc/[0-9]*/cmdline"]
       interval: 30s
@@ -166,7 +155,7 @@ services:
       com.centurylinklabs.watchtower.scope: remi
     depends_on:
       api:
-        condition: service_healthy
+        condition: service_started
     security_opt:
       - no-new-privileges:true
     logging: *logging

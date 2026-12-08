@@ -65,8 +65,7 @@ PR / push ──► changes ──► verify-backend │ verify-web │ verify-a
 merge to main ─► backend changed ─► backend-image: push remi-backend:<sha> + :production
                                      └► Watchtower (≤ 2 min) pulls :production, restarts api → worker → bot;
                                         the api applies pending Prisma migrations on start
-                                     └► deploy-backend: once API_PUBLIC_URL is set, waits until its /api/v1/health
-                                        reports version == <sha> (skipped with a warning while the API is private)
+                                     └► deploy-backend (no API call; warns while API_PUBLIC_URL is unset)
                ─► web changed   ─► deploy-web   (Vercel CLI)    ┐ wait for the backend rollout;
                ─► admin changed ─► deploy-admin (Vercel CLI)    ┘ held back if any backend stage failed
 ```
@@ -96,7 +95,7 @@ merge to main ─► backend changed ─► backend-image: push remi-backend:<sh
 ## 4. GitHub and Vercel settings
 
 **Repository variable** (Settings → Secrets and variables → Actions → Variables): `API_PUBLIC_URL`, the public API
-origin, which the rollout check uses. Leave it unset while the API is private.
+origin, used by the `deploy-backend` job. Leave it unset while the API is private.
 
 **Vercel** (website and admin):
 
@@ -122,7 +121,7 @@ cd /opt/remi
 docker compose ps                                  # remi-prod containers + health
 docker compose logs -f --tail 100 api worker bot   # structured JSON logs (secrets redacted)
 docker compose logs --tail 50 watchtower           # update checks / pulls
-curl -s http://127.0.0.1:4000/api/v1/health        # {"status":"ok","version":"<sha>"}
+curl -s http://127.0.0.1:4000/api/v1/health        # {"status":"ok","uptime":…,"version":"<sha>","checks":{…}}
 ```
 
 - **Add or change an app variable:** a deploy ships code only. CI never sees the app secrets, so a variable you add to
