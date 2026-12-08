@@ -67,7 +67,7 @@ COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/remi-entrypoint
 # Mount point for local file storage in dev mode and the bot's persistent Chromium profile.
 RUN install -d -o node -g node -m 0755 /app/.data && install -d -o node -g node -m 0700 /home/node/bot-profile
-# Reported by GET /api/v1/health as `version`; CI waits for it to confirm Watchtower rolled out this build.
+# Reported by GET /api/v1/health as `version`, to see which build is running.
 ARG GIT_SHA=dev
 ENV REMI_VERSION=${GIT_SHA}
 USER node

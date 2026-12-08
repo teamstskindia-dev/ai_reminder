@@ -265,7 +265,7 @@ that created it.
   `failure_reason` says where it failed; the browser is always closed and captured segments are saved first.
 - Process level: `unhandledRejection`/`uncaughtException` → fatal log + graceful shutdown; SIGTERM closes the HTTP
   server, workers (in-flight jobs finish, bounded), Redis, Prisma and the browser, with a force-exit timeout.
-- Health: `/api/v1/health` (liveness) and `/api/v1/health/ready` (Redis + database booleans only; 503 when degraded).
+- Health: `/api/v1/health` (uptime, image version, and Redis + database booleans only; 503 when degraded).
 
 ## 9. Tests
 

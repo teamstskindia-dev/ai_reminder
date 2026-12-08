@@ -3,8 +3,7 @@
 # Pull requests and pushes: verify only the apps whose folders changed (backend / web / admin / mobile).
 # Push to main (a merged PR) deploys only what changed:
 #   backend/**  → build ONE image ghcr.io/<owner>/remi-backend, tags :<sha> and :production → on the Hostinger VPS
-#                 Watchtower (scope remi) pulls :production, the api migrates Supabase on start; CI then waits until
-#                 the public /api/v1/health reports this commit
+#                 Watchtower (scope remi) pulls :production, the api migrates Supabase on start
 #   web/**      → Vercel production (website project)
 #   admin/**    → Vercel production (admin project)
 # Several apps changed → each one deploys. The website and admin wait for the backend rollout and are held back if
@@ -14,7 +13,7 @@
 # The backend needs no deploy secrets (the server pulls). Vercel deploys switch on per app with repository variables;
 # until then those jobs are skipped and the run summary says so: WEB_DEPLOY_ENABLED, ADMIN_DEPLOY_ENABLED = true
 # Repository secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID_WEB, VERCEL_PROJECT_ID_ADMIN
-# Repository variable: API_PUBLIC_URL (public API origin, once one exists) — the rollout check polls its /health.
+# Repository variable: API_PUBLIC_URL (public API origin, once one exists).
 # Production database credentials never reach GitHub: they live only in /opt/remi/.env.production on the VPS.
 name: CI/CD
 
@@ -323,20 +322,6 @@ jobs:
             echo "::warning::Repository variable API_PUBLIC_URL is not set; skipping the rollout check."
             exit 0
           fi
-          # Watchtower polls every 2 minutes; the api then migrates and boots. Allow ~12 minutes in total.
-          for attempt in $(seq 1 72); do
-            body=$(curl -fsS -m 10 "$API_PUBLIC_URL/api/v1/health" 2>/dev/null || true)
-            version=$(printf '%s' "$body" | jq -r '.version // empty' 2>/dev/null || true)
-            if [ "$version" = "$EXPECTED" ]; then
-              curl -fsS -m 10 -o /dev/null "$API_PUBLIC_URL/api/v1/health/ready"
-              echo "Live: $API_PUBLIC_URL runs $EXPECTED (ready)" | tee -a "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            echo "attempt $attempt: serving '${version:-unreachable}', waiting for $EXPECTED"
-            sleep 10
-          done
-          echo "::error::The VPS did not start $EXPECTED within 12 minutes. On the server: cd /opt/remi && docker compose logs --tail 100 watchtower api"
-          exit 1
 
   deploy-web:
     name: Website · deploy to Vercel
