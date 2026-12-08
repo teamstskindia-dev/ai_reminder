@@ -121,7 +121,7 @@ modules/
   public/          aggregated public config (cached)
   media/           Cloudinary upload + media library
   admin/           admin auth, admin users, users/meetings management, dashboard, audit log, system/queues
-  health/          liveness/readiness (Redis, Supabase)
+  health/          single health check (Redis, Supabase)
 ```
 
 ### 3.2 Data stores
@@ -460,7 +460,7 @@ Invalidation is centralised in `ContentCacheService.invalidate(scope)`, which ev
 - Redaction: authorization headers, cookies, passwords, tokens, auth codes, PKCE verifiers, API keys and encrypted
   fields are redacted. Transcripts, summaries, prompts and message bodies are never logged; only ids and lengths are.
 - Clients use a small `logger` with a single `reportError` hook, ready for Sentry or a similar service.
-- `/api/v1/health` (liveness) and `/api/v1/health/ready` (Redis + Supabase).
+- `/api/v1/health`: one check for uptime, image version, Redis and Supabase (503 when degraded).
 - Queue metrics on Admin → System (waiting/active/failed/delayed per queue, retry failed).
 - Admin dashboard KPIs: signups, meetings processed, failures, reminders sent.
 

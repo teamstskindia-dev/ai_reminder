@@ -8,7 +8,7 @@ import { MaintenanceExempt, SkipEnvelope } from '../../common/decorators/metadat
 import { OPENAPI_EXT } from '../../common/swagger/api-docs.decorators';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { REDIS } from '../../infra/redis/redis.constants';
-import { HealthLive, HealthReady } from './health.dto';
+import { HealthStatus } from './health.dto';
 
 /** Git SHA baked into the image (Docker build-arg GIT_SHA); CI compares it to confirm a Watchtower rollout. */
 const VERSION = process.env.REMI_VERSION || 'dev';
@@ -17,7 +17,7 @@ function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
   return Promise.race([p.catch(() => fallback), new Promise<T>((r) => setTimeout(() => r(fallback), ms).unref())]);
 }
 
-/** Liveness and readiness. Readiness returns only booleans (no hostnames or error messages). */
+/** One health check: process info plus Redis/database booleans (no hostnames or error messages). */
 @ApiTags('health')
 @MaintenanceExempt()
 @SkipThrottle()
@@ -33,22 +33,14 @@ export class HealthController {
 
   @Get()
   @ApiOperation({
-    summary: 'Liveness probe',
-    description: 'Always 200 while the process is up. Not wrapped in the envelope.',
+    summary: 'Health check',
+    description:
+      'Uptime and image version, plus Redis and database checks (2–3 s timeouts, booleans only). ' +
+      'Not wrapped in the envelope.',
   })
-  @ApiOkResponse({ type: HealthLive })
-  live() {
-    return { status: 'ok', uptime: Math.round(process.uptime()), version: VERSION };
-  }
-
-  @Get('ready')
-  @ApiOperation({
-    summary: 'Readiness probe',
-    description: 'Checks Redis and the database (2–3 s timeouts). Returns only booleans. Not wrapped in the envelope.',
-  })
-  @ApiOkResponse({ type: HealthReady, description: 'Redis and the database are reachable.' })
-  @ApiServiceUnavailableResponse({ type: HealthReady, description: 'A dependency is down (`status: "degraded"`).' })
-  async ready(@Res({ passthrough: true }) res: Response) {
+  @ApiOkResponse({ type: HealthStatus, description: 'Redis and the database are reachable.' })
+  @ApiServiceUnavailableResponse({ type: HealthStatus, description: 'A dependency is down (`status: "degraded"`).' })
+  async health(@Res({ passthrough: true }) res: Response) {
     const [redisOk, dbOk] = await Promise.all([
       withTimeout(
         this.redis.ping().then((r) => r === 'PONG'),
@@ -62,6 +54,11 @@ export class HealthController {
     const checks = { redis: redis.redis.status === 'up', database: database.database.status === 'up' };
     const healthy = checks.redis && checks.database;
     if (!healthy) res.status(503);
-    return { status: healthy ? 'ok' : 'degraded', checks };
+    return {
+      status: healthy ? 'ok' : 'degraded',
+      uptime: Math.round(process.uptime()),
+      version: VERSION,
+      checks,
+    };
   }
 }

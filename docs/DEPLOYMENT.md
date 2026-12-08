@@ -122,7 +122,7 @@ cd /opt/remi
 docker compose ps                                  # remi-prod containers + health
 docker compose logs -f --tail 100 api worker bot   # structured JSON logs (secrets redacted)
 docker compose logs --tail 50 watchtower           # update checks / pulls
-curl -s http://127.0.0.1:4000/api/v1/health        # {"status":"ok","version":"<sha>"}
+curl -s http://127.0.0.1:4000/api/v1/health        # {"status":"ok","uptime":…,"version":"<sha>","checks":{…}}
 ```
 
 - **Add or change an app variable:** a deploy ships code only. CI never sees the app secrets, so a variable you add to

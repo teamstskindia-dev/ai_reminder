@@ -810,8 +810,7 @@ reachable from Today and can be shown again from the admin panel.
 
 | Method | Path | Query / Body | Response `data` |
 |--------|------|--------------|-----------------|
-| GET | `/health` | — | `{ status: 'ok', uptime: number }` (no envelope) |
-| GET | `/health/ready` | — | `{ status: 'ok' \| 'degraded', checks: { redis: boolean, database: boolean } }` (no envelope) |
+| GET | `/health` | — | `{ status: 'ok' \| 'degraded', uptime: number, version: string, checks: { redis: boolean, database: boolean } }` (no envelope; `503` when degraded) |
 | GET | `/public/config` | `platform=web\|mobile` | `PublicConfig`. Supports `If-None-Match` → `304`. |
 | GET | `/public/sections` | `page=landing`, `platform=web\|mobile` | `Section[]` sorted by `sortOrder` |
 | GET | `/public/pages/:slug` | — | `CmsPage` (published only, else 404) |

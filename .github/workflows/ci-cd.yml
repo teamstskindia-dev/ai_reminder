@@ -325,14 +325,15 @@ jobs:
           fi
           # Watchtower polls every 2 minutes; the api then migrates and boots. Allow ~12 minutes in total.
           for attempt in $(seq 1 72); do
-            body=$(curl -fsS -m 10 "$API_PUBLIC_URL/api/v1/health" 2>/dev/null || true)
+            # No -f: a 503 (degraded) still returns the JSON body with version and status.
+            body=$(curl -sS -m 10 "$API_PUBLIC_URL/api/v1/health" 2>/dev/null || true)
             version=$(printf '%s' "$body" | jq -r '.version // empty' 2>/dev/null || true)
-            if [ "$version" = "$EXPECTED" ]; then
-              curl -fsS -m 10 -o /dev/null "$API_PUBLIC_URL/api/v1/health/ready"
-              echo "Live: $API_PUBLIC_URL runs $EXPECTED (ready)" | tee -a "$GITHUB_STEP_SUMMARY"
+            status=$(printf '%s' "$body" | jq -r '.status // empty' 2>/dev/null || true)
+            if [ "$version" = "$EXPECTED" ] && [ "$status" = "ok" ]; then
+              echo "Live: $API_PUBLIC_URL runs $EXPECTED (healthy)" | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            echo "attempt $attempt: serving '${version:-unreachable}', waiting for $EXPECTED"
+            echo "attempt $attempt: serving '${version:-unreachable}' (status '${status:-unknown}'), waiting for $EXPECTED"
             sleep 10
           done
           echo "::error::The VPS did not start $EXPECTED within 12 minutes. On the server: cd /opt/remi && docker compose logs --tail 100 watchtower api"
