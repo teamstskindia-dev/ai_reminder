@@ -1,15 +1,17 @@
-import { KeyRound, Mail } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { Mail } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { getErrorMessage, isApiError } from '@/api/errors';
 import { startEmailSignIn } from '@/api/resources/auth';
 import { FormScreen } from '@/components/layout/FormScreen';
 import { Button } from '@/components/ui/Button';
+import { OtpInput, type OtpInputHandle } from '@/components/ui/OtpInput';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { useAuth } from '@/providers/AuthProvider';
 import { useConfig } from '@/providers/config/ConfigProvider';
+import { haptics } from '@/utils/haptics';
 import { toast } from '@/utils/toast';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -25,6 +27,9 @@ export function EmailSignInScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  const [shakeKey, setShakeKey] = useState(0);
+  const otpRef = useRef<OtpInputHandle>(null);
+  const verifying = useRef(false);
 
   useEffect(() => {
     if (cooldown <= 0) return undefined;
@@ -54,20 +59,33 @@ export function EmailSignInScreen() {
     }
   };
 
-  const verify = async () => {
-    if (!/^\d{6}$/.test(code)) {
+  /** Runs when the 6th digit is entered, or on Continue. `value` avoids reading a code state that is one render old. */
+  const verify = async (value: string = code) => {
+    if (verifying.current) return;
+    if (!/^\d{6}$/.test(value)) {
       setError('Enter the 6-digit code from the email.');
+      setShakeKey((k) => k + 1);
       return;
     }
+    verifying.current = true;
     setError(null);
     setBusy(true);
     try {
-      const { isNewUser } = await completeEmailSignIn(email, code);
+      const { isNewUser } = await completeEmailSignIn(email, value);
       if (isNewUser) toast(`Welcome to ${config.branding.appName}!`);
       // Navigation follows the auth guards (setup for new accounts).
     } catch (e) {
-      setError(isApiError(e) && (e.status === 401 || e.status === 403) ? e.message : getErrorMessage(e));
+      const rejected = isApiError(e) && (e.status === 401 || e.status === 403);
+      setError(rejected ? e.message : getErrorMessage(e));
+      setShakeKey((k) => k + 1);
+      haptics.warning();
+      // A wrong / expired code is cleared so the next one can be typed straight away; a network error keeps it to retry.
+      if (rejected) setCode('');
       setBusy(false);
+      // After the re-render that makes the field editable again.
+      setTimeout(() => otpRef.current?.focus(), 50);
+    } finally {
+      verifying.current = false;
     }
   };
 
@@ -127,23 +145,18 @@ export function EmailSignInScreen() {
         />
       ) : (
         <>
-          <TextField
-            label="Code"
-            icon={KeyRound}
+          <OtpInput
+            ref={otpRef}
             value={code}
             onChangeText={(v) => {
-              setCode(v.replace(/\D/g, '').slice(0, 6));
+              setCode(v);
               setError(null);
             }}
-            placeholder="123456"
-            keyboardType="number-pad"
-            autoComplete="one-time-code"
-            textContentType="oneTimeCode"
-            returnKeyType="done"
-            onSubmitEditing={() => void verify()}
-            autoFocus
+            onComplete={(v) => void verify(v)}
             error={error}
-            maxLength={6}
+            shakeKey={shakeKey}
+            disabled={busy}
+            autoFocus
           />
           <Button
             label="Use a different email"
