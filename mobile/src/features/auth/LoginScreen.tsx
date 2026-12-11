@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { CircleAlert, CircleCheck, Mail } from 'lucide-react-native';
@@ -6,18 +5,18 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useLoginHero, useOnboardingSlides } from '@/api/hooks/content';
+import { useLoginHero } from '@/api/hooks/content';
 import { Logo } from '@/components/brand/Logo';
 import { Text } from '@/components/ui/Text';
 import { Touchable } from '@/components/ui/Touchable';
 import { useAuth } from '@/providers/AuthProvider';
 import { useConfig } from '@/providers/config/ConfigProvider';
-import { DEFAULT_ONBOARDING } from '@/providers/config/defaultConfig';
 import { useTheme } from '@/theme/ThemeProvider';
 import { toast } from '@/utils/toast';
 
 import { AppleSignInButton, signInWithApple } from './AppleSignInButton';
 import { GoogleMark } from './GoogleMark';
+import { LoginHero } from './LoginHero';
 import { openGoogleSignIn, signInErrorMessage, signInFailureMessage } from './google';
 
 type Phase = 'idle' | 'browser' | 'exchanging';
@@ -29,10 +28,8 @@ export function LoginScreen() {
   const { branding, features } = config;
   const { completeSignIn, completeAppleSignIn } = useAuth();
   const hero = useLoginHero().data ?? null;
-  const slides = useOnboardingSlides().data;
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<string | null>(null);
-  const [imageFailed, setImageFailed] = useState(false);
 
   // Pre-warm Chrome Custom Tabs so the consent screen opens instantly (Android only; iOS uses
   // ASWebAuthenticationSession, which needs no warm-up).
@@ -44,8 +41,6 @@ export function LoginScreen() {
     };
   }, []);
 
-  const illustration =
-    hero?.imageUrl ?? slides?.[0]?.content.imageUrl ?? DEFAULT_ONBOARDING[0]?.content.imageUrl ?? null;
   const title = hero?.title ?? `Welcome to ${branding.appName}`;
   const subtitle = hero?.subtitle ?? branding.tagline;
   const badges = hero?.badges ?? [];
@@ -100,20 +95,7 @@ export function LoginScreen() {
     >
       <Logo size={32} />
 
-      <View style={[styles.illustration, { backgroundColor: theme.colors.primarySoft, borderRadius: theme.radii.xl }]}>
-        {illustration && !imageFailed ? (
-          <Image
-            source={{ uri: illustration }}
-            style={StyleSheet.absoluteFill}
-            contentFit="cover"
-            transition={200}
-            accessibilityIgnoresInvertColors
-            onError={() => setImageFailed(true)}
-          />
-        ) : (
-          <Logo variant="icon" size={96} />
-        )}
-      </View>
+      <LoginHero />
 
       <View style={styles.copy}>
         <Text variant="display">{title}</Text>
@@ -169,6 +151,14 @@ export function LoginScreen() {
 
       <AppleSignInButton onPress={() => void signInApple()} disabled={busy} />
 
+      <View style={styles.divider}>
+        <View style={[styles.rule, { backgroundColor: theme.colors.border }]} />
+        <Text variant="caption" tone="muted">
+          or
+        </Text>
+        <View style={[styles.rule, { backgroundColor: theme.colors.border }]} />
+      </View>
+
       <Touchable
         accessibilityRole="button"
         accessibilityLabel="Continue with email"
@@ -217,13 +207,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     gap: 20,
   },
-  illustration: {
-    width: '100%',
-    aspectRatio: 1.15,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   copy: {
     gap: 8,
   },
@@ -256,6 +239,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 12,
     borderWidth: 1,
+  },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginVertical: -6,
+  },
+  rule: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
   },
   legal: {
     paddingHorizontal: 12,
