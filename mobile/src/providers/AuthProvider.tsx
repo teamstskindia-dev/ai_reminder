@@ -3,11 +3,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { sessionExpiredEvents } from '@/api/events';
 import { qk } from '@/api/queryKeys';
-import { appleSignIn, fetchAuthMe, logout, updateMe, verifyEmailSignIn } from '@/api/resources/auth';
+import { appleSignIn, fetchAuthMe, logout, updateMe, verifyEmailSignIn, type AppleSignInInput } from '@/api/resources/auth';
 import { completeOnboarding } from '@/api/resources/onboarding';
 import { clearTokens, getRefreshToken, loadTokens, setTokens } from '@/api/tokens';
 import type { AuthMe, ExchangeResult, User, UserSettings } from '@/api/types';
 import { cancelPendingSignIn, exchangeWithPkce } from '@/features/auth/google';
+import { purgeCaptures } from '@/features/capture/captureStore';
 import { forgetPushToken, unregisterPushToken } from '@/features/push/registration';
 import { reportError } from '@/utils/logger';
 import { clearUserScopedStorage } from '@/utils/storage';
@@ -28,7 +29,7 @@ interface AuthContextValue {
   /** Verifies an emailed 6-digit code and signs in. */
   completeEmailSignIn: (email: string, code: string) => Promise<{ isNewUser: boolean }>;
   /** Signs in with an Apple identity token (iOS). */
-  completeAppleSignIn: (input: { identityToken: string; givenName?: string; familyName?: string }) => Promise<{ isNewUser: boolean }>;
+  completeAppleSignIn: (input: AppleSignInInput) => Promise<{ isNewUser: boolean }>;
   /** Finishes first-run setup (stamps onboardedAt, sends the welcome email). */
   finishSetup: () => Promise<void>;
   /** Signs out. `localOnly` skips server calls (e.g. after the account was deleted). */
@@ -93,6 +94,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await queryClient.cancelQueries();
     await clearTokens().catch((error: unknown) => reportError(error, { source: 'auth-clear-tokens' }));
     await clearUserScopedStorage();
+    // Ownerless recordings (older app versions) must not be claimed by the next account on this phone.
+    await purgeCaptures().catch((error: unknown) => reportError(error, { source: 'auth-purge-captures' }));
     applyStatus('signedOut');
     setTimeout(() => queryClient.clear(), 400);
   }, [applyStatus, queryClient]);
@@ -135,7 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const completeAppleSignIn = useCallback(
-    async (input: { identityToken: string; givenName?: string; familyName?: string }) => applySession(await appleSignIn(input)),
+    async (input: AppleSignInInput) => applySession(await appleSignIn(input)),
     [applySession],
   );
 
@@ -149,6 +152,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (options?: { localOnly?: boolean }) => {
       if (options?.localOnly) {
         await forgetPushToken();
+        // The account is gone: its recordings (audio and titles) must not stay on the phone either.
+        const userId = queryClient.getQueryData<AuthMe>(qk.me)?.user.id ?? null;
+        if (userId) await purgeCaptures({ ownerId: userId }).catch((error: unknown) => reportError(error, { source: 'auth-purge-captures' }));
       } else {
         await unregisterPushToken();
         const refreshToken = await getRefreshToken();
@@ -156,7 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       await resetLocalSession();
     },
-    [resetLocalSession],
+    [queryClient, resetLocalSession],
   );
 
   const user = me.data?.user ?? null;

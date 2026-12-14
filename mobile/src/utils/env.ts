@@ -5,10 +5,17 @@ function trimTrailingSlash(url: string): string {
   return url.replace(/\/+$/, '');
 }
 
-const DEFAULT_API_ORIGIN = __DEV__ ? 'http://localhost:4000' : 'https://api.leogix.io';
+const PRODUCTION_API_ORIGIN = 'https://api.leogix.io';
+const DEFAULT_API_ORIGIN = __DEV__ ? 'http://localhost:4000' : PRODUCTION_API_ORIGIN;
 
-/** Backend origin, e.g. https://api.leogix.io (clients append /api/v1 themselves). */
-export const API_ORIGIN = trimTrailingSlash(process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_ORIGIN);
+const configuredOrigin = trimTrailingSlash(process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_ORIGIN);
+
+/**
+ * Backend origin, e.g. https://api.leogix.io (clients append /api/v1 themselves). Release builds only ever talk
+ * HTTPS, whatever the native cleartext setting of the build is (a release built from a development prebuild
+ * still allows HTTP at the OS level): a non-https URL falls back to the production API.
+ */
+export const API_ORIGIN = __DEV__ || /^https:\/\//i.test(configuredOrigin) ? configuredOrigin : PRODUCTION_API_ORIGIN;
 
 export const API_BASE_URL = `${API_ORIGIN}/api/v1`;
 

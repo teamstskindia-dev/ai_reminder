@@ -31,6 +31,24 @@ export function getIntegrationsRedirectUri(): string {
   return Linking.createURL('integrations/callback');
 }
 
+// ---------- Connect attempt started by this app (memory only) ----------
+const ATTEMPT_TTL_MS = 10 * 60_000;
+/** After an Android "dismiss" the redirect (if any) reaches the router within seconds. */
+const DISMISS_GRACE_MS = 60_000;
+let pendingConnect: { provider: string; expiresAt: number } | null = null;
+
+/**
+ * Takes the pending connect attempt for `provider`, if this app started one. The callback route shows a
+ * result only then, so any other app firing remi://integrations/callback?status=connected cannot show a
+ * fake "Gmail connected" message.
+ */
+export function takePendingConnect(provider: string | null): boolean {
+  const attempt = pendingConnect;
+  if (!attempt || Date.now() > attempt.expiresAt || attempt.provider !== provider) return false;
+  pendingConnect = null;
+  return true;
+}
+
 export type ConnectResult = { type: 'connected' } | { type: 'error'; error: string } | { type: 'cancelled' };
 
 export function parseConnectResult(url: string): ConnectResult {
@@ -62,8 +80,27 @@ export function connectErrorMessage(provider: string, error: string): string {
 export async function openConnect(provider: ConnectedProvider, mode: 'read' | 'send' = 'send'): Promise<ConnectResult> {
   const redirectUri = getIntegrationsRedirectUri();
   const { url } = await fetchConnectUrl(provider, redirectUri, mode);
-  const result = await WebBrowser.openAuthSessionAsync(url, redirectUri);
-  if (result.type === 'success') return parseConnectResult(result.url);
+  const attempt = { provider, expiresAt: Date.now() + ATTEMPT_TTL_MS };
+  pendingConnect = attempt;
+  let result: WebBrowser.WebBrowserAuthSessionResult;
+  try {
+    result = await WebBrowser.openAuthSessionAsync(url, redirectUri);
+  } catch (error) {
+    if (pendingConnect === attempt) pendingConnect = null;
+    throw error;
+  }
+  if (result.type === 'success') {
+    // Handled here: a duplicate delivery through the router must not toast again.
+    if (pendingConnect === attempt) pendingConnect = null;
+    return parseConnectResult(result.url);
+  }
+  // iOS "cancel" is final. Android may report "dismiss" while the redirect still arrives through the
+  // callback route, so keep the attempt for a short grace window only.
+  if (result.type === 'cancel') {
+    if (pendingConnect === attempt) pendingConnect = null;
+  } else if (pendingConnect === attempt) {
+    attempt.expiresAt = Math.min(attempt.expiresAt, Date.now() + DISMISS_GRACE_MS);
+  }
   return { type: 'cancelled' };
 }
 

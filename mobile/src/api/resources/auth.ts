@@ -16,9 +16,26 @@ export function verifyEmailSignIn(email: string, code: string): Promise<Exchange
   return api<ExchangeResult>('/auth/email/verify', { method: 'POST', body: { email, code }, auth: false });
 }
 
-/** Sign in with Apple (iOS): Apple's identity token plus the name Apple shares on first sign-in. */
-export function appleSignIn(input: { identityToken: string; givenName?: string; familyName?: string }): Promise<ExchangeResult> {
-  return api<ExchangeResult>('/auth/apple', { method: 'POST', body: input, auth: false });
+export interface AppleSignInInput {
+  identityToken: string;
+  /** The raw nonce whose SHA-256 was passed to Apple (replay protection). */
+  nonce: string;
+  givenName?: string;
+  familyName?: string;
+}
+
+/**
+ * Sign in with Apple (iOS): Apple's identity token, the nonce, and the name Apple shares on first sign-in.
+ * Only these fields are sent: the API rejects unknown properties (e.g. the UI result's `type`).
+ */
+export function appleSignIn(input: AppleSignInInput): Promise<ExchangeResult> {
+  const body = {
+    identityToken: input.identityToken,
+    nonce: input.nonce,
+    ...(input.givenName ? { givenName: input.givenName } : {}),
+    ...(input.familyName ? { familyName: input.familyName } : {}),
+  };
+  return api<ExchangeResult>('/auth/apple', { method: 'POST', body, auth: false });
 }
 
 export function logout(refreshToken: string | null): Promise<void> {

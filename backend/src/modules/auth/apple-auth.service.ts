@@ -1,4 +1,4 @@
-import { createPublicKey, verify as verifySignature, type JsonWebKey } from 'node:crypto';
+import { createHash, createPublicKey, timingSafeEqual, verify as verifySignature, type JsonWebKey } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { AppConfig } from '../../config/app-config';
 import { AppException } from '../../common/errors/app.exception';
@@ -27,6 +27,14 @@ function decodePart<T>(part: string): T {
 }
 
 const truthy = (v: unknown) => v === true || v === 'true';
+
+/** True when the token's `nonce` claim is the SHA-256 (hex) of the raw nonce the app sent. */
+function nonceMatches(claim: unknown, rawNonce: string): boolean {
+  if (typeof claim !== 'string') return false;
+  const expected = Buffer.from(createHash('sha256').update(rawNonce, 'utf8').digest('hex'));
+  const actual = Buffer.from(claim.toLowerCase());
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
 
 /**
  * Sign in with Apple (user-flow §02): the iOS app sends Apple's identity token (a JWT signed with one of
@@ -69,8 +77,11 @@ export class AppleAuthService {
     return this.keys?.byKid.get(kid);
   }
 
-  /** Verifies an Apple identity token and returns who it belongs to. */
-  async verifyIdentityToken(token: string): Promise<AppleIdentity> {
+  /**
+   * Verifies an Apple identity token and returns who it belongs to. A nonce, when sent (or required by
+   * APPLE_REQUIRE_NONCE), must match the token's `nonce` claim.
+   */
+  async verifyIdentityToken(token: string, nonce?: string): Promise<AppleIdentity> {
     const invalid = () => AppException.unauthorized('Apple sign-in failed. Please try again.');
     const parts = token.split('.');
     if (parts.length !== 3) throw invalid();
@@ -103,6 +114,9 @@ export class AppleAuthService {
       throw AppException.unauthorized('Apple sign-in expired. Please try again.');
     }
     if (typeof payload.sub !== 'string' || !payload.sub) throw invalid();
+    if (nonce !== undefined || this.config.apple.requireNonce) {
+      if (!nonce || !nonceMatches(payload.nonce, nonce)) throw invalid();
+    }
 
     return {
       sub: payload.sub,
@@ -115,8 +129,9 @@ export class AppleAuthService {
   async signIn(
     identityToken: string,
     fullName: { givenName?: string; familyName?: string },
+    nonce?: string,
   ): Promise<{ userId: string; isNewUser: boolean }> {
-    const identity = await this.verifyIdentityToken(identityToken);
+    const identity = await this.verifyIdentityToken(identityToken, nonce);
     const now = new Date();
     const name =
       [fullName.givenName, fullName.familyName]

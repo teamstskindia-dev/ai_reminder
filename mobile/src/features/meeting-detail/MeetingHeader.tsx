@@ -9,6 +9,7 @@ import { Text } from '@/components/ui/Text';
 import { canRecallBot, canSendBot, meetingStatusMeta } from '@/features/meetings/status';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatDayLabel, formatDuration, formatTimeRange, pluralize } from '@/utils/format';
+import { MEETING_PROVIDER_SHORT, meetingProvider, normalizeMeetingUrl } from '@/utils/validation';
 
 export interface MeetingHeaderProps {
   meeting: MeetingDetail;
@@ -16,6 +17,12 @@ export interface MeetingHeaderProps {
   onBot: (action: 'join' | 'leave') => void;
   botPending: boolean;
   onToggleAutoJoin: (value: boolean) => void;
+}
+
+/** "Open Meet" / "Open Zoom" / "Open Teams", or "Open link" for any other link. */
+function openLabel(meetingUrl: string): string {
+  const provider = meetingProvider(normalizeMeetingUrl(meetingUrl));
+  return provider ? `Open ${MEETING_PROVIDER_SHORT[provider]}` : 'Open link';
 }
 
 export function MeetingHeader({ meeting, onOpenMeet, onBot, botPending, onToggleAutoJoin }: MeetingHeaderProps) {
@@ -76,7 +83,7 @@ export function MeetingHeader({ meeting, onOpenMeet, onBot, botPending, onToggle
             <Button label="Remove notetaker" icon={LogOut} size="sm" variant="danger" onPress={() => onBot('leave')} loading={botPending} />
           ) : null}
           {meeting.meetingUrl ? (
-            <Button label="Open Meet" icon={ExternalLink} size="sm" variant="outline" onPress={onOpenMeet} />
+            <Button label={openLabel(meeting.meetingUrl)} icon={ExternalLink} size="sm" variant="outline" onPress={onOpenMeet} />
           ) : null}
         </View>
       </Card>
