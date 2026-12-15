@@ -7,6 +7,8 @@ import { createEmitter } from '@/utils/emitter';
 import { reportError } from '@/utils/logger';
 import { readJson, writeJson } from '@/utils/storage';
 
+import { getActiveRecording } from './activeRecording';
+
 /**
  * Recordings that live on the phone until the server has them: the one being recorded (persisted after
  * every part so a crash or a dead battery loses at most the current part) and the ones waiting in the
@@ -132,6 +134,23 @@ function deleteCaptureFiles(clientId: string): void {
   } catch (error) {
     reportError(error, { source: 'capture-delete-dir' });
   }
+}
+
+/**
+ * Deletes recordings (audio files and metadata) from the phone. Recordings without an owner (saved by older app
+ * versions) are always removed, so no later account on this phone can claim and upload someone else's audio.
+ * With `ownerId` (the account was deleted) that user's recordings go too. The recording in progress is kept.
+ */
+export async function purgeCaptures(options: { ownerId?: string | null } = {}): Promise<void> {
+  const all = await loadCaptures();
+  const active = getActiveRecording();
+  const remove = all.filter(
+    (c) => c.clientId !== active && (!c.ownerId || (options.ownerId != null && c.ownerId === options.ownerId)),
+  );
+  if (!remove.length) return;
+  for (const c of remove) deleteCaptureFiles(c.clientId);
+  const removed = new Set(remove.map((c) => c.clientId));
+  await persist(all.filter((c) => !removed.has(c.clientId)));
 }
 
 /** True when the recording belongs to this user (or predates owner tracking). */

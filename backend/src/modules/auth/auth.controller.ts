@@ -139,6 +139,7 @@ export class AuthController {
       dto.identityToken,
       { givenName: dto.givenName, familyName: dto.familyName },
       clientContext(req),
+      dto.nonce,
     );
   }
 

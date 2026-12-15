@@ -80,4 +80,16 @@ export class AppleSignInDto {
   @IsString()
   @MaxLength(60)
   familyName?: string;
+
+  /**
+   * The raw nonce the app generated. The app passed its SHA-256 (hex) to Apple, which echoes it in the token's
+   * `nonce` claim, so a stolen identity token cannot be replayed without it.
+   */
+  @ApiPropertyOptional({ example: 'q3Zk...base64url' })
+  @IsOptional()
+  @IsString()
+  @MinLength(16)
+  @MaxLength(128)
+  @Matches(/^[A-Za-z0-9_-]+$/)
+  nonce?: string;
 }

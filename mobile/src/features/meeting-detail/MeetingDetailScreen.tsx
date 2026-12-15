@@ -25,7 +25,9 @@ import { useConfig } from '@/providers/config/ConfigProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { MAX_CONTENT_WIDTH } from '@/theme/tokens';
 import { pluralize } from '@/utils/format';
+import { isOpenableLink, openExternalWithConfirm } from '@/utils/links';
 import { toast } from '@/utils/toast';
+import { MEETING_PROVIDER_NAME, meetingProvider, normalizeMeetingUrl } from '@/utils/validation';
 
 import { MeetingHeader } from './MeetingHeader';
 import { MeetingPrepCard } from './MeetingPrepCard';
@@ -35,6 +37,12 @@ import { SummaryTab } from './SummaryTab';
 import { TranscriptItem } from './TranscriptItem';
 import { shareSummary, useConversationFixes } from '@/features/memory/conversationTools';
 import { undoable } from '@/utils/undo';
+
+/** "Open Google Meet" / "Open Zoom" / "Open Microsoft Teams", or "Open meeting link" for any other link. */
+function openMeetingLabel(meetingUrl: string): string {
+  const provider = meetingProvider(normalizeMeetingUrl(meetingUrl));
+  return provider ? `Open ${MEETING_PROVIDER_NAME[provider]}` : 'Open meeting link';
+}
 
 type Segment = 'summary' | 'actions' | 'transcript' | 'people';
 
@@ -92,8 +100,23 @@ export function MeetingDetailScreen() {
   ];
   const activeSegment: Segment = segment === 'actions' && !showActions ? 'summary' : segment;
 
+  /**
+   * The meeting link comes from a calendar invite, which anyone can send: never hand it to the OS as-is
+   * (upi:, tel:, intent: or another app's deep link). A Google Meet, Zoom or Microsoft Teams join link opens
+   * directly (so the installed Meet / Zoom / Teams app can take it); any other https link opens in the in-app
+   * browser (asking first for an unknown domain); the rest is ignored.
+   */
   const openMeet = (m: MeetingDetail) => {
-    if (m.meetingUrl) Linking.openURL(m.meetingUrl).catch(() => toast("Couldn't open the meeting link."));
+    const url = m.meetingUrl ? normalizeMeetingUrl(m.meetingUrl) : null;
+    if (url && meetingProvider(url)) {
+      Linking.openURL(url).catch(() => toast("Couldn't open the meeting link."));
+      return;
+    }
+    if (url && isOpenableLink(url) && /^https:\/\//i.test(url)) {
+      void openExternalWithConfirm(url);
+      return;
+    }
+    toast("This meeting link doesn't look safe to open.");
   };
 
   const runBot = (action: 'join' | 'leave') => {
@@ -137,7 +160,7 @@ export function MeetingDetailScreen() {
 
   const menuOptions: ActionSheetOption[] = meeting
     ? [
-        ...(meeting.meetingUrl ? [{ key: 'open', label: 'Open Google Meet', icon: ExternalLink, onPress: () => openMeet(meeting) }] : []),
+        ...(meeting.meetingUrl ? [{ key: 'open', label: openMeetingLabel(meeting.meetingUrl), icon: ExternalLink, onPress: () => openMeet(meeting) }] : []),
         ...(canSendBot(meeting.status, meeting.meetingUrl)
           ? [{ key: 'join', label: 'Send notetaker now', icon: Send, onPress: () => runBot('join') }]
           : []),

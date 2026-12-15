@@ -118,6 +118,11 @@ export const envSchema = z
     MOBILE_REDIRECT_ALLOWLIST: list([]),
     /** Sign in with Apple audiences: the iOS bundle id (and a Services ID if the website adds Apple later). */
     APPLE_CLIENT_IDS: list(['com.remi.app']),
+    /**
+     * Reject Apple sign-ins without a matching nonce (replay protection). App builds that send a nonce verify it
+     * either way; turn this on once every supported app version sends one (raise minAppVersion first).
+     */
+    APPLE_REQUIRE_NONCE: bool(false),
 
     GEMINI_API_KEY: optionalString,
     AI_MOCK: bool(false),

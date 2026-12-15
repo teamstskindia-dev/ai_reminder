@@ -65,7 +65,7 @@ export class AppConfig {
   }
 
   get apple() {
-    return { clientIds: this.env.APPLE_CLIENT_IDS };
+    return { clientIds: this.env.APPLE_CLIENT_IDS, requireNonce: this.env.APPLE_REQUIRE_NONCE };
   }
 
   get google() {
