@@ -2,6 +2,7 @@ import { API_BASE_URL } from '@/utils/env';
 
 import { refreshSession } from './client';
 import { ApiError } from './errors';
+import { sessionExpiredEvents } from './events';
 import { getAccessToken } from './tokens';
 import type { ErrorCode } from './types';
 
@@ -76,7 +77,11 @@ export async function uploadMultipart<T>(path: string, options: MultipartOptions
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
     const next = await refreshSession();
-    if (!next) throw error;
+    if (!next) {
+      // Same as apiRequest: a dead session signs the user out instead of failing uploads silently forever.
+      sessionExpiredEvents.emit({ reason: 'refresh_failed' });
+      throw error;
+    }
     return send<T>(path, options, next);
   }
 }

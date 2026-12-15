@@ -1,4 +1,4 @@
-import { generateKeyPairSync, sign } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { AppConfig } from '../../config/app-config';
 import { SettingsService } from '../content/settings.service';
 import { UsersRepository } from '../users/users.repository';
@@ -61,5 +61,29 @@ describe('AppleAuthService.verifyIdentityToken', () => {
 
   it('rejects an unknown signing key', async () => {
     await expect(service.verifyIdentityToken(token(valid(), 'other-kid'))).rejects.toThrow();
+  });
+
+  describe('nonce', () => {
+    const raw = 'Zr4o1mX9pQe2_kTt-8aVb3cYwL0nHs6d';
+    const hashed = createHash('sha256').update(raw).digest('hex');
+
+    it('accepts a token whose nonce claim is the SHA-256 of the raw nonce', async () => {
+      await expect(service.verifyIdentityToken(token(valid({ nonce: hashed })), raw)).resolves.toMatchObject({ sub: 'apple-user-1' });
+    });
+
+    it('rejects a mismatched nonce (a replayed token)', async () => {
+      await expect(service.verifyIdentityToken(token(valid({ nonce: hashed })), 'another-raw-nonce-value-123')).rejects.toThrow();
+    });
+
+    it('rejects a nonce sent for a token without a nonce claim', async () => {
+      await expect(service.verifyIdentityToken(token(valid()), raw)).rejects.toThrow();
+    });
+
+    it('requires a nonce when APPLE_REQUIRE_NONCE is on', async () => {
+      const strictConfig = { apple: { clientIds: ['com.remi.app'], requireNonce: true } } as unknown as AppConfig;
+      const strict = new TestAppleAuth(strictConfig, {} as SettingsService, {} as UsersRepository);
+      await expect(strict.verifyIdentityToken(token(valid({ nonce: hashed })))).rejects.toThrow();
+      await expect(strict.verifyIdentityToken(token(valid({ nonce: hashed })), raw)).resolves.toMatchObject({ sub: 'apple-user-1' });
+    });
   });
 });

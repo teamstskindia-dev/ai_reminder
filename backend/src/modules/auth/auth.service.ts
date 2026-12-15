@@ -52,8 +52,9 @@ export class AuthService {
     identityToken: string,
     fullName: { givenName?: string; familyName?: string },
     ctx: ClientContext,
+    nonce?: string,
   ): Promise<{ user: User; tokens: AuthTokens; isNewUser: boolean }> {
-    const { userId, isNewUser } = await this.appleAuth.signIn(identityToken, fullName);
+    const { userId, isNewUser } = await this.appleAuth.signIn(identityToken, fullName, nonce);
     const row = await this.users.getById(userId);
     const tokens = await this.issue(userId, ctx);
     return { user: toUser(row), tokens, isNewUser };
