@@ -19,6 +19,36 @@ export interface DaySummary {
   overlaps?: number;
   /** Urgent / needs-a-reply emails still open (user-flow §07). */
   emails?: number;
+  /**
+   * Where the day stands, for a headline read during the day (the Today screen). Left out before the
+   * day starts (morning push, tomorrow line): the headline then names the first meeting.
+   */
+  progress?: MeetingProgress;
+}
+
+export interface MeetingProgress {
+  /** Meetings already over (ended, or the bot is done with them). */
+  done: number;
+  /** The first meeting not over yet: its formatted start, and whether it is already running. */
+  next: { at: string; now: boolean } | null;
+}
+
+/** The bracket after "N meetings today": "(first at 10:00 AM)", "(done)", "(1 done, next at 4:00 PM)". */
+function meetingNote(lang: LanguageStyle, d: DaySummary): string {
+  const p = d.progress;
+  if (!p || p.done === 0) {
+    const first = p?.next?.at ?? d.firstMeetingAt;
+    if (!first) return '';
+    if (p?.next?.now) return pick(lang, ' (on now)', ' (abhi chal rahi hai)');
+    return pick(lang, ` (first at ${first})`, ` (pehli ${first} pe)`);
+  }
+  if (!p.next || p.done >= d.meetings) {
+    return d.meetings === 1 ? pick(lang, ' (done)', ' (ho gayi)') : pick(lang, ' (all done)', ' (sab ho gayi)');
+  }
+  const later = p.next.now
+    ? pick(lang, '1 on now', 'ek abhi chal rahi hai')
+    : pick(lang, `next at ${p.next.at}`, `agli ${p.next.at} pe`);
+  return pick(lang, ` (${p.done} done, ${later})`, ` (${p.done} ho gayi, ${later})`);
 }
 
 export function greeting(lang: LanguageStyle, name: string | null, localHour: number): string {
@@ -53,10 +83,7 @@ function dayLine(lang: LanguageStyle, d: DaySummary): string {
   }
   if (hi(lang)) {
     const parts: string[] = [];
-    if (d.meetings)
-      parts.push(
-        `${d.meetings} meeting${d.meetings === 1 ? '' : 's'}${d.firstMeetingAt ? ` (pehli ${d.firstMeetingAt} pe)` : ''}`,
-      );
+    if (d.meetings) parts.push(`${d.meetings} meeting${d.meetings === 1 ? '' : 's'}${meetingNote(lang, d)}`);
     if (d.reminders) parts.push(`${d.reminders} reminder${d.reminders === 1 ? '' : 's'}`);
     if (d.openItems) parts.push(`${d.openItems} to-do${d.openItems === 1 ? '' : 's'} pending`);
     // "... aur 4 to-dos pending." already reads as a sentence; otherwise end with "hain".
@@ -64,9 +91,7 @@ function dayLine(lang: LanguageStyle, d: DaySummary): string {
   }
   const parts: string[] = [];
   parts.push(
-    d.meetings
-      ? `${plural(d.meetings, 'meeting', 'meetings')} today${d.firstMeetingAt ? ` (first at ${d.firstMeetingAt})` : ''}`
-      : 'No meetings today',
+    d.meetings ? `${plural(d.meetings, 'meeting', 'meetings')} today${meetingNote(lang, d)}` : 'No meetings today',
   );
   if (d.reminders) parts.push(plural(d.reminders, 'reminder', 'reminders'));
   if (d.openItems) parts.push(plural(d.openItems, 'open to-do', 'open to-dos'));

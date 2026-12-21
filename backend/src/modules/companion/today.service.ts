@@ -10,6 +10,7 @@ import { overlappingIds } from '../meetings/overlap.util';
 import { REMINDER_INCLUDE, toReminder } from '../reminders/reminders.mapper';
 import { CompanionContextService } from './companion-context.service';
 import { dayHeadline, greeting } from './companion.copy';
+import { meetingProgress } from './meeting-progress.util';
 import { NudgeService } from './nudge.service';
 import { atLocalTime, dateOnly, dayKey, localMinutes, toMinutes } from './rhythm.util';
 
@@ -83,6 +84,7 @@ export class TodayService {
         openItems: openCount,
         overlaps: overlappingIds(meetings).length,
         emails: emails.needYouCount,
+        progress: meetingProgress(meetings, now, tz),
       }),
       counts: { meetings: meetings.length, reminders: reminders.length, openItems: openCount },
       meetings: meetings.map(toMeetingListItem),
