@@ -58,7 +58,8 @@
     "typecheck": "tsc --noEmit",
     "doctor": "npx expo-doctor",
     "export:android": "expo export --platform android",
-    "export:ios": "expo export --platform ios"
+    "export:ios": "expo export --platform ios",
+    "release": "cd android && ./gradlew assembleRelease"
   },
   "overrides": {
     "engine.io-client": {

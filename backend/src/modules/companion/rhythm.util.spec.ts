@@ -85,6 +85,30 @@ describe('companion copy', () => {
     );
   });
 
+  it('stops naming a meeting that is already over', () => {
+    const day = { meetings: 1, firstMeetingAt: '3:00 PM', reminders: 0, openItems: 0, emails: 48 };
+    const over = { ...day, progress: { done: 1, next: null } };
+    expect(dayHeadline('english', over)).toBe('1 meeting today (done). 48 emails need you.');
+    expect(dayHeadline('hinglish', over)).toContain('Aaj 1 meeting (ho gayi) hain.');
+
+    const three = { meetings: 3, firstMeetingAt: '10:00 AM', reminders: 0, openItems: 0 };
+    expect(dayHeadline('english', { ...three, progress: { done: 3, next: null } })).toBe(
+      '3 meetings today (all done).',
+    );
+    expect(dayHeadline('english', { ...three, progress: { done: 1, next: { at: '4:00 PM', now: false } } })).toBe(
+      '3 meetings today (1 done, next at 4:00 PM).',
+    );
+    expect(dayHeadline('english', { ...three, progress: { done: 1, next: { at: '1:00 PM', now: true } } })).toBe(
+      '3 meetings today (1 done, 1 on now).',
+    );
+    expect(dayHeadline('english', { ...three, progress: { done: 0, next: { at: '10:00 AM', now: false } } })).toBe(
+      '3 meetings today (first at 10:00 AM).',
+    );
+    expect(dayHeadline('mixed', { ...three, progress: { done: 1, next: { at: '4:00 PM', now: false } } })).toBe(
+      'Aaj 3 meetings (1 ho gayi, agli 4:00 PM pe) hain.',
+    );
+  });
+
   it('wraps up with tomorrow and what is still open', () => {
     const tomorrow = { meetings: 1, firstMeetingAt: '9:00 AM', reminders: 0, openItems: 2 };
     expect(tomorrowLine('english', tomorrow, 2)).toBe(
