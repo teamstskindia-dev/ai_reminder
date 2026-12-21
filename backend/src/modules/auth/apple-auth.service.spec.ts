@@ -68,11 +68,15 @@ describe('AppleAuthService.verifyIdentityToken', () => {
     const hashed = createHash('sha256').update(raw).digest('hex');
 
     it('accepts a token whose nonce claim is the SHA-256 of the raw nonce', async () => {
-      await expect(service.verifyIdentityToken(token(valid({ nonce: hashed })), raw)).resolves.toMatchObject({ sub: 'apple-user-1' });
+      await expect(service.verifyIdentityToken(token(valid({ nonce: hashed })), raw)).resolves.toMatchObject({
+        sub: 'apple-user-1',
+      });
     });
 
     it('rejects a mismatched nonce (a replayed token)', async () => {
-      await expect(service.verifyIdentityToken(token(valid({ nonce: hashed })), 'another-raw-nonce-value-123')).rejects.toThrow();
+      await expect(
+        service.verifyIdentityToken(token(valid({ nonce: hashed })), 'another-raw-nonce-value-123'),
+      ).rejects.toThrow();
     });
 
     it('rejects a nonce sent for a token without a nonce claim', async () => {
@@ -83,7 +87,9 @@ describe('AppleAuthService.verifyIdentityToken', () => {
       const strictConfig = { apple: { clientIds: ['com.remi.app'], requireNonce: true } } as unknown as AppConfig;
       const strict = new TestAppleAuth(strictConfig, {} as SettingsService, {} as UsersRepository);
       await expect(strict.verifyIdentityToken(token(valid({ nonce: hashed })))).rejects.toThrow();
-      await expect(strict.verifyIdentityToken(token(valid({ nonce: hashed })), raw)).resolves.toMatchObject({ sub: 'apple-user-1' });
+      await expect(strict.verifyIdentityToken(token(valid({ nonce: hashed })), raw)).resolves.toMatchObject({
+        sub: 'apple-user-1',
+      });
     });
   });
 });
