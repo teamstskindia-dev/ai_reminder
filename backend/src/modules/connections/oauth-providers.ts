@@ -153,8 +153,10 @@ export function buildAuthUrl(
         prompt: 'consent',
       })}`;
     case 'todoist':
+      // Todoist requires redirect_uri once an app has more than one registered redirect URL.
       return `https://todoist.com/oauth/authorize?${q({
         client_id: client.clientId,
+        redirect_uri: p.redirectUri,
         scope: 'data:read_write',
         state: p.state,
       })}`;
@@ -254,7 +256,12 @@ export async function exchangeCode(
         await httpJson<RawToken>({
           ...base,
           url: 'https://todoist.com/oauth/access_token',
-          body: new URLSearchParams({ client_id: client.clientId, client_secret: client.clientSecret, code: p.code }),
+          body: new URLSearchParams({
+            client_id: client.clientId,
+            client_secret: client.clientSecret,
+            code: p.code,
+            redirect_uri: p.redirectUri,
+          }),
         }),
       );
   }
