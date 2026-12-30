@@ -1,4 +1,4 @@
-import { ArrowUp, Mic, RotateCcw, Sparkles, Square } from 'lucide-react-native';
+import { ArrowRight, ArrowUp, Mic, RotateCcw, Sparkles, Square } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -99,6 +99,12 @@ export function ChatStep({
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  /** The friend asked everything: the composer turns into a Continue button. */
+  const [done, setDone] = useState(false);
+  /** Building the profile failed: Continue moves on without the summary (never trap the user). */
+  const [buildFailed, setBuildFailed] = useState(false);
+  /** The user tapped Continue: show what was learned. */
+  const [showSummary, setShowSummary] = useState(false);
   const finishing = build.isPending;
   const requested = useRef(false);
 
@@ -116,16 +122,25 @@ export function ChatStep({
     });
   };
 
+  // Builds the profile in the background; the user moves on only by tapping Continue, so they can read the
+  // friend's last message first.
   const finish = (history: OnboardingChatMessage[]) => {
+    setDone(true);
+    setBuildFailed(false);
     build.mutate(history, {
       onSuccess: (p) => {
         setLang(p.languageStyle);
         setProfile(p);
         haptics.success();
       },
-      // The answers are still saved server-side on retry; never trap the user here.
-      onError: () => onNext(),
+      // The answers are still saved server-side on retry; Continue still moves on.
+      onError: () => setBuildFailed(true),
     });
+  };
+
+  const proceed = () => {
+    if (profile) setShowSummary(true);
+    else onNext();
   };
 
   // Opening message on first entry; resume a reply that was in flight when the app closed.
@@ -180,7 +195,7 @@ export function ChatStep({
     build.mutate(messages, { onSettled: () => onNext() });
   };
 
-  if (profile) {
+  if (profile && showSummary) {
     return (
       <View style={styles.flex}>
         <View style={[styles.summary, { maxWidth: MAX_CONTENT_WIDTH }]}>
@@ -195,7 +210,7 @@ export function ChatStep({
 
   const busy = chat.isPending || finishing;
   const recording = voice.state === 'recording';
-  const thinking = chat.isPending || (finishing && !profile);
+  const thinking = chat.isPending || finishing;
 
   return (
     <KeyboardAvoider>
@@ -234,56 +249,71 @@ export function ChatStep({
         />
       </View>
 
-      <View style={[styles.composerWrap, { borderTopColor: theme.colors.border, backgroundColor: theme.colors.background, paddingBottom: bottomPad }]}>
-        {recording ? (
-          <View style={[styles.recording, { backgroundColor: theme.colors.dangerSoft, borderRadius: theme.radii.lg }]}>
-            <View style={[styles.dot, { backgroundColor: theme.colors.danger }]} />
-            <Text variant="label" tone="danger" style={styles.flex}>
-              {pick(lang, 'Listening…', 'Sun raha hoon…')} 0:{String(voice.seconds).padStart(2, '0')} / 1:00
-            </Text>
-            <IconButton icon={Square} variant="filled" color={theme.colors.danger} accessibilityLabel="Stop recording" onPress={() => void onMic()} />
-          </View>
-        ) : (
-          <View style={styles.composer}>
-            <TextInput
-              value={draft}
-              onChangeText={setDraft}
-              placeholder={transcribe.isPending ? pick(lang, 'Transcribing…', 'Likh raha hoon…') : pick(lang, 'Type or tap the mic…', 'Type karo ya mic dabao…')}
-              placeholderTextColor={theme.colors.textMuted}
-              selectionColor={theme.colors.primary}
-              cursorColor={theme.colors.primary}
-              selectionHandleColor="transparent"
-              multiline
-              maxLength={1000}
-              editable={!transcribe.isPending}
-              accessibilityLabel="Your answer"
-              style={[
-                styles.input,
-                theme.typography.body,
-                { color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: theme.radii.lg },
-              ]}
-            />
-            {draft.trim() ? (
-              <IconButton icon={ArrowUp} variant="filled" accessibilityLabel="Send answer" disabled={busy} onPress={send} />
-            ) : (
-              <IconButton
-                icon={Mic}
-                variant="tonal"
-                accessibilityLabel="Answer by voice"
-                disabled={busy || transcribe.isPending}
-                onPress={() => void onMic()}
+      {done ? (
+        <View style={[styles.composerWrap, styles.doneWrap, { borderTopColor: theme.colors.border, backgroundColor: theme.colors.background, paddingBottom: bottomPad }]}>
+          <Button
+            label={pick(lang, 'Continue', 'Aage badho')}
+            iconRight={ArrowRight}
+            size="lg"
+            fullWidth
+            loading={finishing}
+            disabled={finishing || (!profile && !buildFailed)}
+            accessibilityHint={finishing ? 'Wait a moment while I finish getting to know you' : undefined}
+            onPress={proceed}
+          />
+        </View>
+      ) : (
+        <View style={[styles.composerWrap, { borderTopColor: theme.colors.border, backgroundColor: theme.colors.background, paddingBottom: bottomPad }]}>
+          {recording ? (
+            <View style={[styles.recording, { backgroundColor: theme.colors.dangerSoft, borderRadius: theme.radii.lg }]}>
+              <View style={[styles.dot, { backgroundColor: theme.colors.danger }]} />
+              <Text variant="label" tone="danger" style={styles.flex}>
+                {pick(lang, 'Listening…', 'Sun raha hoon…')} 0:{String(voice.seconds).padStart(2, '0')} / 1:00
+              </Text>
+              <IconButton icon={Square} variant="filled" color={theme.colors.danger} accessibilityLabel="Stop recording" onPress={() => void onMic()} />
+            </View>
+          ) : (
+            <View style={styles.composer}>
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                placeholder={transcribe.isPending ? pick(lang, 'Transcribing…', 'Likh raha hoon…') : pick(lang, 'Type or tap the mic…', 'Type karo ya mic dabao…')}
+                placeholderTextColor={theme.colors.textMuted}
+                selectionColor={theme.colors.primary}
+                cursorColor={theme.colors.primary}
+                selectionHandleColor="transparent"
+                multiline
+                maxLength={1000}
+                editable={!transcribe.isPending}
+                accessibilityLabel="Your answer"
+                style={[
+                  styles.input,
+                  theme.typography.body,
+                  { color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: theme.radii.lg },
+                ]}
               />
-            )}
-          </View>
-        )}
-        <Button
-          label={answers ? pick(lang, 'Skip the rest', 'Baaki skip karo') : pick(lang, 'Skip for now', 'Abhi skip karo')}
-          variant="ghost"
-          size="sm"
-          disabled={busy || recording}
-          onPress={skip}
-        />
-      </View>
+              {draft.trim() ? (
+                <IconButton icon={ArrowUp} variant="filled" accessibilityLabel="Send answer" disabled={busy} onPress={send} />
+              ) : (
+                <IconButton
+                  icon={Mic}
+                  variant="tonal"
+                  accessibilityLabel="Answer by voice"
+                  disabled={busy || transcribe.isPending}
+                  onPress={() => void onMic()}
+                />
+              )}
+            </View>
+          )}
+          <Button
+            label={answers ? pick(lang, 'Skip the rest', 'Baaki skip karo') : pick(lang, 'Skip for now', 'Abhi skip karo')}
+            variant="ghost"
+            size="sm"
+            disabled={busy || recording}
+            onPress={skip}
+          />
+        </View>
+      )}
     </KeyboardAvoider>
   );
 }
@@ -324,6 +354,10 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
     borderTopWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
+  },
+  doneWrap: {
+    paddingHorizontal: 24,
+    paddingTop: 12,
   },
   composer: {
     width: '100%',

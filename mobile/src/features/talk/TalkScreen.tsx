@@ -1,6 +1,6 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ArrowUp, AudioLines, HatGlasses, HeartHandshake, History, MessageCirclePlus, Mic, Phone, Video } from 'lucide-react-native';
-import { memo, useRef, useState } from 'react';
+import { memo, useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Linking, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -31,6 +31,9 @@ import { useVoiceInput } from './useVoiceInput';
 import { VoiceMode } from './VoiceMode';
 
 type Item = TalkMessage & { pending?: boolean; failed?: string };
+
+/** A mic press shorter than this is a tap (recording keeps going until the next tap); longer is hold to speak. */
+const TAP_MS = 350;
 
 const STARTERS: { en: string; hi: string }[] = [
   { en: 'I need to vent about my day', hi: 'Aaj ke din ke baare mein kuch kehna hai' },
@@ -211,7 +214,8 @@ export function TalkScreen() {
   const messages = useTalkMessages(incognito ? null : threadId);
   const send = useSendTalk();
   const transcribe = useTranscribe();
-  const hold = useVoiceInput();
+  // The 60-second limit stops the mic by itself: send what was said instead of dropping it.
+  const hold = useVoiceInput({ onAutoStop: (uri) => finishRecording(uri) });
   const incognitoHistory = useRef<Item[]>([]);
 
   const items: Item[] = incognito ? local : [...(messages.data ?? []), ...local];
@@ -264,22 +268,75 @@ export function TalkScreen() {
     }
   };
 
-  // Hold to speak: press starts, release transcribes and sends.
+  // The mic works two ways. Hold: press starts, release transcribes and sends. Tap: a quick press starts a
+  // recording that keeps going, and the next tap transcribes and sends it.
   const pressedAt = useRef(0);
-  const holdHint = () => toast(pick(lang, 'Hold the mic while you speak, then let go.', 'Bolte waqt mic dabaye rakho, phir chhod do.'));
-  const onHoldStart = async () => {
-    pressedAt.current = Date.now();
-    const r = await hold.start();
-    if (r === 'denied') toast(pick(lang, 'Mic is off. Allow it in Settings, or type instead.', 'Mic band hai. Settings mein allow karo, ya type karo.'));
-    else if (r === 'error') toast(pick(lang, "Couldn't start the mic. Try again.", 'Mic shuru nahi hua. Dobara try karo.'));
+  /** idle → holding (finger down) → idle on a long release, or → tapRecording on a quick one. */
+  const micPhase = useRef<'idle' | 'holding' | 'tapRecording'>('idle');
+  /** The finger came down again during a tap recording: its release sends. */
+  const stopOnRelease = useRef(false);
+  /** Mirrors `micPhase === 'tapRecording'` for the hint above the mic. */
+  const [tapRecording, setTapRecording] = useState(false);
+  const resetMic = () => {
+    micPhase.current = 'idle';
+    stopOnRelease.current = false;
+    setTapRecording(false);
   };
-  const onHoldEnd = async () => {
-    // Always ask the hook to stop: it also cancels a start that is still in progress.
-    const uri = await hold.stop();
-    if (!uri) {
-      if (Date.now() - pressedAt.current < 600) holdHint();
+  const onMicPressIn = () => {
+    if (micPhase.current === 'tapRecording') {
+      stopOnRelease.current = true;
       return;
     }
+    if (micPhase.current !== 'idle') return;
+    micPhase.current = 'holding';
+    pressedAt.current = Date.now();
+    void hold.start().then((r) => {
+      if (r === 'started') return;
+      resetMic();
+      if (r === 'denied') toast(pick(lang, 'Mic is off. Allow it in Settings, or type instead.', 'Mic band hai. Settings mein allow karo, ya type karo.'));
+      else if (r === 'error') toast(pick(lang, "Couldn't start the mic. Try again.", 'Mic shuru nahi hua. Dobara try karo.'));
+    });
+  };
+  const onMicPressOut = async () => {
+    if (micPhase.current === 'tapRecording') {
+      if (!stopOnRelease.current) return;
+      resetMic();
+      finishRecording(await hold.stop(), true);
+      return;
+    }
+    if (micPhase.current !== 'holding') return;
+    if (Date.now() - pressedAt.current < TAP_MS) {
+      // A tap: keep recording until the next tap.
+      micPhase.current = 'tapRecording';
+      setTapRecording(true);
+      haptics.selection();
+      return;
+    }
+    resetMic();
+    // Always ask the hook to stop: it also cancels a start that is still in progress.
+    finishRecording(await hold.stop(), true);
+  };
+  // Leaving the tab must not leave the mic on: drop an unsent recording.
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        if (micPhase.current === 'idle') return;
+        resetMic();
+        void hold.stop();
+      },
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [],
+    ),
+  );
+  function finishRecording(uri: string | null, byUser = false) {
+    resetMic();
+    if (!uri) {
+      if (byUser) toast(pick(lang, 'Too short. Tap the mic to start, or hold it while you speak.', 'Bahut chhota tha. Mic tap karke bolo, ya dabaye rakho.'));
+      return;
+    }
+    void sendRecording(uri);
+  }
+  async function sendRecording(uri: string) {
     try {
       const text = await transcribe.mutateAsync(uri);
       if (text.trim()) await sendText(text);
@@ -287,7 +344,7 @@ export function TalkScreen() {
     } catch (e) {
       toast(getErrorMessage(e, pick(lang, "Couldn't hear that. Try typing.", 'Sun nahi paaya. Type karke try karo.')));
     }
-  };
+  }
 
   const listening = hold.state === 'recording';
   const busy = send.isPending || transcribe.isPending;
@@ -305,7 +362,7 @@ export function TalkScreen() {
       <Text variant="callout" tone="secondary" align="center">
         {incognito
           ? pick(lang, "Nothing from this chat is saved or learned.", 'Is chat ka kuch bhi save ya yaad nahi hoga.')
-          : pick(lang, 'Vent, ask for advice, ask what someone said, or get something done. Type, hold the mic, or talk.', 'Mann ki baat, advice, kisne kya kaha, ya koi kaam. Type karo, mic dabaye rakho, ya bolo.')}
+          : pick(lang, 'Vent, ask for advice, ask what someone said, or get something done. Type, tap or hold the mic, or talk.', 'Mann ki baat, advice, kisne kya kaha, ya koi kaam. Type karo, mic tap karo ya dabaye rakho, ya bolo.')}
       </Text>
       <View style={styles.starters}>
         {STARTERS.map((s) => (
@@ -375,7 +432,11 @@ export function TalkScreen() {
           {listening ? (
             <View style={[styles.holding, { backgroundColor: theme.colors.dangerSoft, borderRadius: theme.radii.lg }]}>
               <View style={[styles.dot, { backgroundColor: theme.colors.danger, transform: [{ scale: 1 + hold.level * 0.8 }] }]} />
-              <Text variant="label" tone="danger" style={styles.flex}>{pick(lang, 'Listening… release to send', 'Sun raha hoon… chhodo toh bhej dunga')}</Text>
+              <Text variant="label" tone="danger" style={styles.flex}>
+                {tapRecording
+                  ? pick(lang, 'Listening… tap the mic to send', 'Sun raha hoon… bhejne ke liye mic tap karo')
+                  : pick(lang, 'Listening… release to send', 'Sun raha hoon… chhodo toh bhej dunga')}
+              </Text>
             </View>
           ) : (
             <TextInput
@@ -398,10 +459,11 @@ export function TalkScreen() {
             <>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Hold to speak"
+                accessibilityLabel={listening ? 'Send voice message' : 'Record a voice message'}
+                accessibilityHint="Tap to start and tap again to send, or hold while you speak"
                 disabled={busy}
-                onPressIn={() => void onHoldStart()}
-                onPressOut={() => void onHoldEnd()}
+                onPressIn={onMicPressIn}
+                onPressOut={() => void onMicPressOut()}
                 style={[styles.mic, { backgroundColor: listening ? theme.colors.danger : theme.colors.primarySoft, opacity: busy ? 0.5 : 1 }]}
               >
                 <Mic size={22} color={listening ? theme.colors.primaryForeground : theme.colors.primaryText} />
