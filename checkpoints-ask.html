@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remi App – Testing Checkpoints</title>
+<style>
+  :root {
+    --bg: #f6f6fb; --card: #ffffff; --text: #1d1b2f; --muted: #6b6880; --line: #e4e2ee;
+    --primary: #5B4FE9; --primary-soft: #eeecfd;
+    --pass: #138a4a; --pass-soft: #e5f6ec; --fail: #c62f2f; --fail-soft: #fdeaea;
+    --skip: #8a6d00; --skip-soft: #fff6d9; --warn-soft: #fff4e5; --warn: #b85c00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12111a; --card: #1c1b27; --text: #ecebf5; --muted: #a09db5; --line: #2e2c3d;
+      --primary: #8f86ff; --primary-soft: #26234a;
+      --pass: #4fd18b; --pass-soft: #163325; --fail: #ff7b7b; --fail-soft: #3a1c1f;
+      --skip: #f0c94a; --skip-soft: #352d12; --warn-soft: #33260f; --warn: #ffb35c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 32px 20px 64px; }
+  header h1 { margin: 0 0 4px; font-size: 28px; }
+  header p { margin: 0; color: var(--muted); }
+  .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 20px 0; }
+  .meta label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+  input[type=text], input[type=date], textarea {
+    width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--card); color: var(--text); font: inherit;
+  }
+  textarea { min-height: 60px; resize: vertical; }
+  input:focus, textarea:focus { outline: 2px solid var(--primary); outline-offset: 1px; border-color: transparent; }
+  .box { background: var(--primary-soft); border-radius: 14px; padding: 14px 18px; margin-bottom: 20px; }
+  .box h2 { margin: 0 0 6px; font-size: 16px; }
+  .box ul { margin: 0; padding-left: 20px; }
+  .summary { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 0; margin-bottom: 8px; }
+  .bar { height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; display: flex; }
+  .bar span { display: block; height: 100%; transition: width .25s; }
+  .counts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 8px; font-size: 14px; align-items: center; }
+  .counts b { font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 7px 13px; }
+  button:hover { border-color: var(--primary); }
+  button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .card { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; }
+  .card.pass { border-left-color: var(--pass); }
+  .card.fail { border-left-color: var(--fail); }
+  .card.skip { border-left-color: var(--skip); }
+  .card-head { display: flex; gap: 12px; align-items: flex-start; }
+  .num { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-weight: 700; display: grid; place-items: center; }
+  .card h3 { margin: 4px 0 0; font-size: 17px; flex: 1; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); margin-left: 6px; vertical-align: middle; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 12px 0 10px 46px; }
+  .cols h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .cols ol, .cols ul { margin: 0; padding-left: 18px; }
+  .note { margin: 0 0 10px 46px; font-size: 13.5px; background: var(--warn-soft); color: var(--text); border-radius: 10px; padding: 8px 12px; }
+  .actions { margin-left: 46px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .status button { padding: 6px 14px; }
+  .status button[aria-pressed=true][data-s=pass] { background: var(--pass-soft); border-color: var(--pass); color: var(--pass); font-weight: 600; }
+  .status button[aria-pressed=true][data-s=fail] { background: var(--fail-soft); border-color: var(--fail); color: var(--fail); font-weight: 600; }
+  .status button[aria-pressed=true][data-s=skip] { background: var(--skip-soft); border-color: var(--skip); color: var(--skip); font-weight: 600; }
+  .actions textarea { margin-top: 6px; }
+  .tips { margin-top: 28px; }
+  .tips h2 { font-size: 18px; margin-bottom: 6px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  @media (max-width: 640px) {
+    .cols { grid-template-columns: 1fr; margin-left: 0; }
+    .note, .actions { margin-left: 0; }
+  }
+  @media print {
+    .summary { position: static; }
+    .toolbar, .toast { display: none; }
+    .card { break-inside: avoid; }
+    body { background: #fff; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Remi App – Testing Checkpoints</h1>
+    <p>15 checkpoints se app ke saare features ek-ek karke test karo. Har checkpoint par Pass / Fail / Skip chuno aur notes likho. Sab kuch isi browser mein apne aap save hota hai.</p>
+  </header>
+
+  <div class="meta">
+    <div><label for="tester">Tester</label><input type="text" id="tester" placeholder="Naam"></div>
+    <div><label for="date">Date</label><input type="date" id="date"></div>
+    <div><label for="build">APK / Build</label><input type="text" id="build" placeholder="e.g. Remi-test-23dec (v1.0.0, 3)"></div>
+    <div><label for="device">Phone</label><input type="text" id="device" placeholder="e.g. Redmi, Android 13"></div>
+  </div>
+
+  <div class="box">
+    <h2>Shuru karne se pehle</h2>
+    <ul>
+      <li>Login ke liye wahi Gmail use karo jo <b>"remi ai"</b> Google project ke <b>Test users</b> mein hai.</li>
+      <li>Us Gmail ke Google Calendar mein 2–3 Google Meet meetings daal ke rakho, ek 15–20 minute baad wali bhi.</li>
+      <li>Phone par internet chalu ho aur notifications ki permission di ho.</li>
+    </ul>
+  </div>
+
+  <div class="summary">
+    <div class="bar" aria-hidden="true"><span id="barPass" style="background:var(--pass)"></span><span id="barFail" style="background:var(--fail)"></span><span id="barSkip" style="background:var(--skip)"></span></div>
+    <div class="counts">
+      <span><span class="dot" style="background:var(--pass)"></span>Pass <b id="cPass">0</b></span>
+      <span><span class="dot" style="background:var(--fail)"></span>Fail <b id="cFail">0</b></span>
+      <span><span class="dot" style="background:var(--skip)"></span>Skip <b id="cSkip">0</b></span>
+      <span><span class="dot" style="background:var(--line)"></span>Baaki <b id="cTodo">15</b></span>
+      <div class="toolbar">
+        <button class="primary" id="copyBtn">Copy report</button>
+        <button id="printBtn">Print / PDF</button>
+        <button id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <main id="list"></main>
+
+  <section class="tips">
+    <h2>Testing ke time dhyan rakhna</h2>
+    <ul>
+      <li>Jo checkpoint fail ho, uska screenshot lo. Error mein <b>"Ref"</b> ID ho to wo bhi notes mein likho, isse backend mein wajah dhoondna aasaan hota hai.</li>
+      <li>Checkpoint 3 (email OTP) aur checkpoint 11 ka email wala hissa production par SMTP set hone tak fail hi honge. Ye pehle se pata issue hai, naya bug nahi.</li>
+      <li>Checkpoint 7 ke liye bot aur Recall.ai production par set hone chahiye. Bot join na kare to pehle Admin panel mein <b>Meeting bot → Provider</b> check karna.</li>
+    </ul>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const CHECKPOINTS = [
+  { title: 'Install aur pehli baar kholna',
+    steps: ['APK install karo', 'App kholo', 'Onboarding slides dekho'],
+    pass: ['App bina crash ke khule', 'Slides theek se chalein', 'Login screen aaye'] },
+  { title: 'Google login',
+    steps: ['Continue with Google dabao', 'Test Gmail chuno', 'Permissions do'],
+    pass: ['App mein wapas aaye aur setup/home khule', 'Jo Gmail test users mein nahi hai, us par "Access blocked" aana sahi hai'] },
+  { title: 'Email OTP login', known: 'Known issue',
+    steps: ['Email daalo, Continue dabao', '6-digit code daalo', 'Ek baar galat code daalo', 'Resend dabao'],
+    pass: ['Sahi code par 6th digit daalte hi login ho', 'Galat code par error dikhe aur box hile', 'Resend se naya code aaye'],
+    note: 'Abhi production par SMTP set nahi hai aur test account bhi add nahi hai, isliye ye fail hoga. Ye pehle se pata issue hai.' },
+  { title: 'Setup aur calendar connect',
+    steps: ['Setup screen par calendar connect karo', 'Notetaker settings chuno', 'Ek baar Skip bhi try karo'],
+    pass: ['Calendar "Connected" dikhe', 'Skip bhi kaam kare'] },
+  { title: 'Home aur daily companion',
+    steps: ['Home tab dekho', 'Daily check-in mein mood chuno', 'Recap kholo'],
+    pass: ['Banners aur cards load hon', 'Check-in save ho', 'Recap mein din ka summary aaye'] },
+  { title: 'Meetings sync',
+    steps: ['Meetings tab kholo', 'Calendar mein nayi Meet meeting add karo', 'Ek meeting delete karo'],
+    pass: ['~10 min mein nayi meeting list mein aaye', 'Delete ki hui meeting hat jaye ya cancelled dikhe'] },
+  { title: 'Meeting bot', known: 'Production setup',
+    steps: ['15–20 min wali Meet meeting join karo', 'Bot ko admit karo', '5 min baat karo', 'Meeting khatam karo'],
+    pass: ['Status chale: joining → in progress → processing → completed', 'Bot admit na ho to saaf reason dikhe'],
+    note: 'Bot join na kare to pehle Admin panel mein Meeting bot → Provider (Recall.ai) check karo.' },
+  { title: 'Meeting report aur upload',
+    steps: ['Completed meeting kholo', 'Meeting → New se ek audio ya transcript file upload karo'],
+    pass: ['Summary, action items, participants aur transcript dikhein', 'Upload wali meeting ka bhi report bane'] },
+  { title: 'Capture (voice note)',
+    steps: ['Record button dabao, mic permission do', '30 sec bolo, Stop dabao', 'Internet band karke ek aur record karo'],
+    pass: ['Waveform chale', 'Note upload ho aur card mein summary aaye', 'Offline wala note net aane par upload ho'] },
+  { title: 'Reminders aur action items',
+    steps: ['Naya reminder banao', 'Use edit karo', 'Done mark karo', 'Ek action item edit karo'],
+    pass: ['Saare badlav save hon', 'Reminders tab mein sahi time aur status dikhe'] },
+  { title: 'Notifications', known: 'Email part',
+    steps: ['2 min baad ka reminder banao aur app band kar do', 'Notification par tap karo', 'Settings mein koi notification band karke dobara try karo'],
+    pass: ['App band hone par bhi push notification aaye', 'Tap karne par sahi screen khule', 'Band ki hui notification na aaye'],
+    note: 'Email notification production par SMTP set hone tak nahi aayegi.' },
+  { title: 'Ask / Talk (AI) aur Memory',
+    steps: ['Ask tab mein pichhli meeting ke baare mein sawal poochho', 'Voice mode try karo', 'Memory tab mein koi person kholo'],
+    pass: ['Jawab meeting ke source ke saath aaye', 'Threads mein history bane', 'Person screen par uski meetings dikhein'] },
+  { title: 'Emails aur connected apps',
+    steps: ['Gmail connect karo', 'Emails mein filters dekho (Important / Needs reply / FYI)', 'Ek reply approve karke bhejo', 'Notion / Jira / Todoist connect karke ek to-do bhejo'],
+    pass: ['Emails sahi filter mein hon', 'Reply sirf approve karne ke baad hi jaye', 'To-do us app mein dikhe'] },
+  { title: 'Profile, settings aur logout',
+    steps: ['About you, privacy, notification rules, analytics kholo', 'Kuch settings badlo', 'Logout karo', 'Dobara login karo'],
+    pass: ['Settings save hon', 'Logout par login screen aaye', 'Dobara login par purana data wapas dikhe'] },
+  { title: 'Stability',
+    steps: ['Internet band karke app chalao', 'App background mein bhej ke wapas lao', 'App kill karke dobara kholo', 'Phone ka dark mode on karo'],
+    pass: ['Offline par saaf message aaye, crash na ho', 'Wapas aane par data refresh ho', 'Kill ke baad bhi login bana rahe', 'Dark mode mein sab padha ja sake'] },
+];
+
+const KEY = 'remi-checkpoints-v1';
+const LABELS = { pass: 'Pass', fail: 'Fail', skip: 'Skip' };
+let state = load();
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || { meta: {}, items: {} }; }
+  catch { return { meta: {}, items: {} }; }
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+function el(tag, attrs = {}, children = []) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') n.className = v;
+    else if (k === 'text') n.textContent = v;
+    else n.setAttribute(k, v);
+  }
+  for (const c of [].concat(children)) if (c) n.append(c);
+  return n;
+}
+const listOf = (tag, items) => el(tag, {}, items.map((t) => el('li', { text: t })));
+
+function render() {
+  const list = document.getElementById('list');
+  list.replaceChildren();
+  CHECKPOINTS.forEach((cp, i) => {
+    const id = String(i + 1);
+    const item = state.items[id] || {};
+    const card = el('article', { class: 'card' + (item.status ? ' ' + item.status : ''), id: 'cp-' + id });
+
+    const title = el('h3', { text: cp.title });
+    if (cp.known) title.append(el('span', { class: 'tag', text: cp.known }));
+    card.append(el('div', { class: 'card-head' }, [el('div', { class: 'num', text: id }), title]));
+
+    card.append(el('div', { class: 'cols' }, [
+      el('div', {}, [el('h4', { text: 'Steps' }), listOf('ol', cp.steps)]),
+      el('div', {}, [el('h4', { text: 'Pass if' }), listOf('ul', cp.pass)]),
+    ]));
+    if (cp.note) card.append(el('p', { class: 'note', text: cp.note }));
+
+    const status = el('div', { class: 'status', role: 'group', 'aria-label': 'Result for checkpoint ' + id });
+    for (const s of ['pass', 'fail', 'skip']) {
+      const b = el('button', { type: 'button', 'data-s': s, 'aria-pressed': String(item.status === s), text: LABELS[s] });
+      b.addEventListener('click', () => {
+        const cur = state.items[id] || {};
+        cur.status = cur.status === s ? undefined : s;
+        state.items[id] = cur;
+        save(); render();
+      });
+      status.append(b);
+    }
+    const notes = el('textarea', { placeholder: 'Notes: kya hua, error message, Ref ID…', 'aria-label': 'Notes for checkpoint ' + id });
+    notes.value = item.notes || '';
+    notes.addEventListener('input', () => {
+      state.items[id] = { ...(state.items[id] || {}), notes: notes.value };
+      save();
+    });
+    card.append(el('div', { class: 'actions' }, [status, notes]));
+    list.append(card);
+  });
+  updateSummary();
+}
+
+function updateSummary() {
+  const total = CHECKPOINTS.length;
+  const c = { pass: 0, fail: 0, skip: 0 };
+  Object.values(state.items).forEach((it) => { if (it.status) c[it.status]++; });
+  const todo = total - c.pass - c.fail - c.skip;
+  document.getElementById('cPass').textContent = c.pass;
+  document.getElementById('cFail').textContent = c.fail;
+  document.getElementById('cSkip').textContent = c.skip;
+  document.getElementById('cTodo').textContent = todo;
+  document.getElementById('barPass').style.width = (c.pass / total * 100) + '%';
+  document.getElementById('barFail').style.width = (c.fail / total * 100) + '%';
+  document.getElementById('barSkip').style.width = (c.skip / total * 100) + '%';
+}
+
+for (const f of ['tester', 'date', 'build', 'device']) {
+  const input = document.getElementById(f);
+  input.value = state.meta[f] || (f === 'date' ? new Date().toISOString().slice(0, 10) : '');
+  input.addEventListener('input', () => { state.meta[f] = input.value; save(); });
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+document.getElementById('copyBtn').addEventListener('click', async () => {
+  const m = { tester: '', date: '', build: '', device: '', ...state.meta };
+  const lines = ['Remi App – Testing Report',
+    `Tester: ${m.tester || '-'} | Date: ${m.date || document.getElementById('date').value} | Build: ${m.build || '-'} | Phone: ${m.device || '-'}`, ''];
+  CHECKPOINTS.forEach((cp, i) => {
+    const it = state.items[String(i + 1)] || {};
+    lines.push(`${i + 1}. ${cp.title}: ${it.status ? LABELS[it.status] : 'Not tested'}${it.notes ? ' – ' + it.notes.trim() : ''}`);
+  });
+  const text = lines.join('\n');
+  try { await navigator.clipboard.writeText(text); toast('Report copy ho gaya'); }
+  catch { prompt('Ye text copy karo:', text); }
+});
+document.getElementById('printBtn').addEventListener('click', () => window.print());
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if (!confirm('Saare results aur notes mita dein?')) return;
+  state = { meta: {}, items: {} }; save();
+  document.getElementById('date').value = new Date().toISOString().slice(0, 10);
+  for (const f of ['tester', 'build', 'device']) document.getElementById(f).value = '';
+  render(); toast('Reset ho gaya');
+});
+
+render();
+</script>
+</body>
+</html>

@@ -143,7 +143,8 @@ All of this is JavaScript only: no new native modules, so no rebuild of the deve
 
 The `ask` tab is now **Talk** (`src/features/talk/`, API `/talk/*`).
 
-- **Three ways to talk**: type; **hold the mic** to speak (release sends); or a **voice conversation** (wave icon):
+- **Three ways to talk**: type; the **mic**: tap to start and tap again to send, or hold to speak and release to send (60 s max,
+  then it sends by itself); or a **voice conversation** (wave icon):
   listen → the friend answers out loud (`expo-speech`) → listen again, a pause in speech ends a turn.
   `expo-speech` is a native module, so this needs a rebuilt development build.
 - The friend replies in your style and relationship stage, answers "what did Rahul say…" from memory with **source
